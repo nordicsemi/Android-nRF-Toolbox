@@ -56,9 +56,7 @@ dependencyResolutionManagement {
         }
         // Fixed versions for Nordic libraries.
         create("nordic") {
-            from("no.nordicsemi.gradle:nordic-version-catalog:2026.11.00")
-            // TODO Remove when the Nordic Version Catalog uses Kotlin BLE Library 2.0.0-beta12.
-            version("blek", "2.0.0-beta12")
+            from("no.nordicsemi.gradle:nordic-version-catalog:2026.12.00")
         }
     }
 }
