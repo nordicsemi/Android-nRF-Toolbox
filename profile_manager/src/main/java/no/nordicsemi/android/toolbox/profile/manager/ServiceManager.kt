@@ -17,10 +17,10 @@ import kotlin.uuid.Uuid
  * The [initialize] method sets up subscriptions and reads initial values.
  *
  * Most profiles are based on a single service of the peripheral and extend [SimpleServiceManager].
- * A profile based on multiple services of the peripheral, some of which may be optional, extends
- * [MultiServiceManager], like [Profile.MultiService]. A profile that also uses the services of
- * this device, which are defined in the local server of the central manager, extends this class
- * directly, like [Profile.WithLocalServices].
+ * Any other profile, e.g. one based on multiple services of the peripheral, some of which may be
+ * optional, or one that also uses the services of this device, which are defined in the local
+ * server of the central manager, extends this class directly and implements
+ * `prepare(peripheral, remoteServices, localServices)`.
  *
  * @param requiredServiceUuids The UUIDs of the GATT services of the peripheral required by
  * the profile.
@@ -38,36 +38,13 @@ abstract class ServiceManager(
     protected val deviceId: String,
     name: String? = null,
     protected val onReady: (ServiceManager) -> Unit,
-) : Profile.WithLocalServices(requiredServiceUuids, localServiceUuids, optionalServiceUuids, name) {
+) : Profile(requiredServiceUuids, optionalServiceUuids, localServiceUuids, name) {
 
     /** Stable identity for this manager instance, used as the Compose/ViewModel key. */
     val instanceId: String = "${deviceId}_${requiredServiceUuids.joinToString("_")}_${java.util.UUID.randomUUID()}"
 
     /** Returns the profile type enum used by the UI to select the correct screen. */
     abstract val profile: ServiceType
-}
-
-/**
- * Base class for the service managers based on multiple GATT services of the peripheral.
- *
- * This works like [Profile.MultiService].
- */
-abstract class MultiServiceManager(
-    requiredServiceUuids: List<Uuid>,
-    optionalServiceUuids: List<Uuid> = emptyList(),
-    deviceId: String,
-    name: String? = null,
-    onReady: (ServiceManager) -> Unit,
-) : ServiceManager(requiredServiceUuids, optionalServiceUuids, emptyList(), deviceId, name, onReady) {
-
-    final override fun prepare(
-        peripheral: Peripheral<*, *>,
-        remoteServices: List<RemoteService>,
-        localServices: List<LocalService>,
-    ) = prepare(peripheral, remoteServices)
-
-    /** Validates the [services] and stores the references to their characteristics. */
-    protected abstract fun prepare(peripheral: Peripheral<*, *>, services: List<RemoteService>)
 }
 
 /**
@@ -82,10 +59,13 @@ abstract class SimpleServiceManager(
     deviceId: String,
     name: String? = null,
     onReady: (ServiceManager) -> Unit,
-) : MultiServiceManager(listOf(serviceUuid), emptyList(), deviceId, name, onReady) {
+) : ServiceManager(listOf(serviceUuid), emptyList(), emptyList(), deviceId, name, onReady) {
 
-    final override fun prepare(peripheral: Peripheral<*, *>, services: List<RemoteService>) =
-        prepare(peripheral, instance(services))
+    final override fun prepare(
+        peripheral: Peripheral<*, *>,
+        remoteServices: List<RemoteService>,
+        localServices: List<LocalService>,
+    ) = prepare(peripheral, instance(remoteServices))
 
     /** Selects a single instance of the service. By default, the first one is used. */
     protected open fun instance(services: List<RemoteService>): RemoteService = services.first()

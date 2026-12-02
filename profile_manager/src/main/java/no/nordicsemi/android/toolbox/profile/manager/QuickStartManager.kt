@@ -11,6 +11,7 @@ import no.nordicsemi.android.toolbox.profile.parser.dis.DeviceInformationParser
 import no.nordicsemi.kotlin.ble.client.Peripheral
 import no.nordicsemi.kotlin.ble.client.RemoteCharacteristic
 import no.nordicsemi.kotlin.ble.client.RemoteService
+import no.nordicsemi.kotlin.ble.server.LocalService
 import timber.log.Timber
 import kotlin.uuid.Uuid
 import no.nordicsemi.android.toolbox.lib.utils.Profile as ServiceType
@@ -46,7 +47,7 @@ enum class QuickStartBoard(val displayName: String) {
 class QuickStartManager(
     deviceId: String,
     onReady: (ServiceManager) -> Unit,
-) : MultiServiceManager(
+) : ServiceManager(
     requiredServiceUuids = listOf(QUICK_START_SERVICE_UUID),
     optionalServiceUuids = listOf(DIS_SERVICE_UUID),
     deviceId = deviceId,
@@ -63,10 +64,14 @@ class QuickStartManager(
 
     private var hardwareRevisionCharacteristic: RemoteCharacteristic? = null
 
-    override fun prepare(peripheral: Peripheral<*, *>, services: List<RemoteService>) {
+    override fun prepare(
+        peripheral: Peripheral<*, *>,
+        remoteServices: List<RemoteService>,
+        localServices: List<LocalService>,
+    ) {
         // The Quick Start service has no characteristics to validate. The Hardware Revision
         // characteristic of the Device Information Service is optional.
-        hardwareRevisionCharacteristic = services
+        hardwareRevisionCharacteristic = remoteServices
             .firstOrNull { it.uuid == DIS_SERVICE_UUID }
             ?.characteristics
             ?.firstOrNull { it.uuid == HARDWARE_REVISION_CHARACTERISTIC_UUID }
