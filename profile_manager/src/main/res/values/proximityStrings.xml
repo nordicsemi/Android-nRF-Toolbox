@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prx_alarm_channel">Proximity alerts</string>
+    <string name="prx_alarm_channel_description">Alerts requested by a connected proximity device, which can be muted</string>
+    <string name="prx_alarm_title">Proximity alert</string>
+    <string name="prx_alarm_text">A device asks this phone to alert</string>
+    <string name="prx_alarm_link_loss_text">The link to a device was lost</string>
+    <string name="prx_alarm_mute">Mute</string>
+</resources>

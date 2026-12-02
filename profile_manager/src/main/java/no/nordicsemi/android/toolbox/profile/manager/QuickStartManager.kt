@@ -46,7 +46,7 @@ enum class QuickStartBoard(val displayName: String) {
 class QuickStartManager(
     deviceId: String,
     onReady: (ServiceManager) -> Unit,
-) : ServiceManager(
+) : MultiServiceManager(
     requiredServiceUuids = listOf(QUICK_START_SERVICE_UUID),
     optionalServiceUuids = listOf(DIS_SERVICE_UUID),
     deviceId = deviceId,

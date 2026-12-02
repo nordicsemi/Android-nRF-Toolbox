@@ -25,6 +25,7 @@ import no.nordicsemi.android.log.timber.nRFLoggerTree
 import no.nordicsemi.android.service.NotificationService
 import no.nordicsemi.android.toolbox.profile.manager.ServiceManager
 import no.nordicsemi.android.toolbox.profile.manager.ServiceManagerFactory
+import no.nordicsemi.android.toolbox.profile.manager.setupProximityServices
 import no.nordicsemi.kotlin.ble.client.RemoteServices
 import no.nordicsemi.kotlin.ble.client.android.BondState
 import no.nordicsemi.kotlin.ble.client.android.CentralManager
@@ -142,6 +143,17 @@ internal class ProfileService : NotificationService() {
 
             observeConnectionState(peripheral)
 
+            // The Proximity profile also uses the services of this phone, which are defined in
+            // its local server. This has to be done before connecting, so that the device finds
+            // them when it discovers the services of this phone (and caches them).
+            try {
+                centralManager.server.setupProximityServices()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(address).e(e, "Failed to define the services of the Proximity profile")
+            }
+
             try {
                 centralManager.connect(peripheral, options = ConnectionOptions.AutoConnect(
                     automaticallyRequestHighestValueLength = true,
@@ -242,6 +254,11 @@ internal class ProfileService : NotificationService() {
                 val genericTag = tag == null || !tag.contains(":")
                 val thisDevice = tag?.contains(deviceAddress) ?: false
                 return hasSession && (genericTag || thisDevice)
+            }
+
+            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                // Don't log the stack trace in nRF Logger.
+                super.log(priority, tag, message, null)
             }
         }
         loggers[deviceAddress] = logger.also { Timber.plant(it) }

@@ -43,6 +43,7 @@ import no.nordicsemi.android.toolbox.profile.manager.GLSManager
 import no.nordicsemi.android.toolbox.profile.manager.HRSManager
 import no.nordicsemi.android.toolbox.profile.manager.HTSManager
 import no.nordicsemi.android.toolbox.profile.manager.LBSManager
+import no.nordicsemi.android.toolbox.profile.manager.PRXManager
 import no.nordicsemi.android.toolbox.profile.manager.MDSManager
 import no.nordicsemi.android.toolbox.profile.manager.QuickStartManager
 import no.nordicsemi.android.toolbox.profile.manager.RSCSManager
@@ -61,6 +62,7 @@ import no.nordicsemi.android.toolbox.profile.view.hrs.HRSScreen
 import no.nordicsemi.android.toolbox.profile.view.hts.HTSScreen
 import no.nordicsemi.android.toolbox.profile.view.internal.ProfileAppBar
 import no.nordicsemi.android.toolbox.profile.view.lbs.BlinkyScreen
+import no.nordicsemi.android.toolbox.profile.view.prx.PRXScreen
 import no.nordicsemi.android.toolbox.profile.view.mds.MDSScreen
 import no.nordicsemi.android.toolbox.profile.view.quickstart.QuickStartScreen
 import no.nordicsemi.android.toolbox.profile.view.rscs.RSCSScreen
@@ -222,6 +224,7 @@ internal fun DeviceConnectedView(
                     )
                     Profile.DDFS -> DFSScreen(manager = serviceManager as DDFSManager)
                     Profile.LBS -> BlinkyScreen(manager = serviceManager as LBSManager)
+                    Profile.PRX -> PRXScreen(manager = serviceManager as PRXManager)
                     Profile.QUICK_START -> QuickStartScreen(manager = serviceManager as QuickStartManager)
                     Profile.UART -> UARTScreen(
                         manager = serviceManager as UARTManager,

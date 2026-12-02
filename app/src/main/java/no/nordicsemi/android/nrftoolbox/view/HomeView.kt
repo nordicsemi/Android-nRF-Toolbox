@@ -2,6 +2,7 @@ package no.nordicsemi.android.nrftoolbox.view
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -112,6 +113,7 @@ internal fun HomeView() {
                                 .ifEmpty { deviceData.knownProfiles },
                             isConnected = deviceData.connectionState.isConnected,
                             values = deviceData.values(),
+                            actions = deviceData.actions(),
                             onDisconnect = { onEvent(UiEvent.OnDisconnectClick(peripheral.address)) },
                             onClick = {
                                 onEvent(
@@ -175,6 +177,7 @@ private fun DeviceItem(
     profiles: List<Profile>,
     isConnected: Boolean,
     values: List<DeviceValue>,
+    actions: (@Composable RowScope.() -> Unit)?,
     onDisconnect: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -191,6 +194,7 @@ private fun DeviceItem(
             profileNames = profileNames,
             isConnected = isConnected,
             values = values,
+            actions = actions,
             onDisconnect = onDisconnect,
             onClick = onClick,
         )
@@ -205,6 +209,7 @@ private fun DeviceItem(
             deviceAddress = deviceAddress,
             isConnected = isConnected,
             values = values,
+            actions = actions,
             onDisconnect = onDisconnect,
             onClick = onClick,
         )
@@ -229,6 +234,7 @@ private fun DeviceItem(
         Profile.UART -> { icon = painterResource(R.drawable.ic_uart); description = stringResource(R.string.uart_module_full) }
         Profile.CHANNEL_SOUNDING -> { icon = rememberVectorPainter(Icons.Default.SocialDistance); description = stringResource(R.string.channel_sounding_module_full) }
         Profile.LBS -> { icon = rememberVectorPainter(Icons.Default.Lightbulb); description = stringResource(R.string.lbs_blinky_module_full) }
+        Profile.PRX -> { icon = painterResource(R.drawable.ic_prx); description = stringResource(R.string.prx_module_full) }
         Profile.QUICK_START -> { icon = painterResource(R.drawable.ic_quick_start); description = stringResource(R.string.quick_start_module_full) }
         Profile.MDS -> { icon = painterResource(R.drawable.ic_mds); description = stringResource(R.string.mds_module_full) }
         Profile.DFU -> { icon = painterResource(R.drawable.ic_dfu); description = stringResource(R.string.dfu_module_full) }
@@ -246,6 +252,7 @@ private fun DeviceItem(
         profileNames = profileNames,
         isConnected = isConnected,
         values = values,
+        actions = actions,
         onDisconnect = onDisconnect,
         onClick = onClick,
     )

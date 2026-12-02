@@ -13,6 +13,7 @@ import no.nordicsemi.android.toolbox.lib.utils.spec.EXPERIMENTAL_BUTTONLESS_DFU_
 import no.nordicsemi.android.toolbox.lib.utils.spec.GLS_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.HRS_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.HTS_SERVICE_UUID
+import no.nordicsemi.android.toolbox.lib.utils.spec.LINK_LOSS_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.LBS_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.LEGACY_DFU_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.MDS_SERVICE_UUID
@@ -35,6 +36,7 @@ object ServiceManagerFactory {
         HTS_SERVICE_UUID,
         HRS_SERVICE_UUID,
         RSCS_SERVICE_UUID,
+        LINK_LOSS_SERVICE_UUID,
         THROUGHPUT_SERVICE_UUID,
         UART_SERVICE_UUID,
         RANGING_SERVICE_UUID,
@@ -64,6 +66,7 @@ object ServiceManagerFactory {
         HTSManager(deviceId, onReady),
         HRSManager(deviceId, onReady),
         RSCSManager(deviceId, onReady),
+        PRXManager(AlarmPlayer(context), deviceId, onReady),
         ThroughputManager(deviceId, onReady),
         UARTManager(deviceId, onReady),
         ChannelSoundingManager(context, deviceId, onReady),

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prx_alert_none">None</string>
+    <string name="prx_alert_mild">Mild</string>
+    <string name="prx_alert_high">High</string>
+
+    <string name="prx_link_loss">Link loss</string>
+    <string name="prx_link_loss_guide">Select the alert type on link loss.</string>
+    <string name="prx_link_loss_none">No alert.</string>
+    <string name="prx_link_loss_mild">A short, quiet alert.</string>
+    <string name="prx_link_loss_high">A loud alert.</string>
+
+    <string name="prx_signal">Signal</string>
+    <string name="prx_tx_power">TX power</string>
+    <string name="prx_rssi">RSSI</string>
+    <string name="prx_dbm_value">%d dBm</string>
+    <string name="prx_distance">Distance (m)</string>
+    <string name="prx_distance_value">≈ %.1f</string>
+    <string name="prx_distance_guide">The distance is estimated from the TX power and RSSI, and is not accurate.</string>
+    <string name="prx_graph_distance">Distance (m)</string>
+    <string name="prx_graph_rssi">RSSI (dBm)</string>
+
+    <string name="prx_find">Find the device</string>
+    <string name="prx_find_stop">Stop the alert</string>
+
+    <string name="prx_phone">This phone</string>
+    <string name="prx_phone_alert">Alert requested by the device</string>
+    <string name="prx_phone_link_loss">Alert on link loss, requested by the device</string>
+    <string name="prx_phone_mute">Mute</string>
+    <string name="prx_phone_sound">Sound and vibration</string>
+</resources>

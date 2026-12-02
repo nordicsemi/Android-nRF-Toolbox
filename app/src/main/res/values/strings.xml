@@ -37,6 +37,9 @@
     <string name="bps_module_full">Blood Pressure</string>
     <string name="rscs_module_full">Running Speed and Cadence</string>
     <string name="prx_module_full">Proximity</string>
+    <string name="prx_action_find">Find</string>
+    <string name="prx_action_stop">Stop</string>
+    <string name="prx_action_mute">Mute</string>
     <string name="cgm_module_full">Continuous Glucose</string>
     <string name="uart_module_full">Universal Asynchronous Receiver/Transmitter (UART)</string>
     <string name="dfu_module_full">Device Firmware Update</string>
