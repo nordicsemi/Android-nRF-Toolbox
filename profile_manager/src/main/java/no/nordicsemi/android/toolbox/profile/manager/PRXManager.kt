@@ -118,6 +118,8 @@ class PRXManager(
         repository.updateImmediateAlertSupported(immediateAlertCharacteristic != null)
         onReady(this@PRXManager)
 
+        // The alert of the link loss ends when the device is connected again.
+        alarm.stop()
         alarm.onMuteRequested = ::muteAlarm
         repository.updateSoundEnabled(alarm.isSoundEnabled)
 
@@ -219,10 +221,15 @@ class PRXManager(
     private fun onDisconnected(peripheral: Peripheral<*, *>) {
         alarm.stop()
         val state = peripheral.state.value
-        val isLinkLoss = state is ConnectionState.Disconnected && (
-            state.reason is ConnectionState.Disconnected.Reason.LinkLoss ||
-            state.reason is ConnectionState.Disconnected.Reason.Timeout
-        )
+        Timber.tag(tag).d("Profile stopped, connection state: $state")
+        // With AutoConnect the peripheral is already reconnecting when the profile stops, so the
+        // reason of the disconnection is not available. The disconnect requested by the user is
+        // reported as Disconnecting or Disconnected, so Connecting means that the link was lost.
+        val isLinkLoss = state is ConnectionState.Connecting ||
+            state is ConnectionState.Disconnected && (
+                state.reason is ConnectionState.Disconnected.Reason.LinkLoss ||
+                state.reason is ConnectionState.Disconnected.Reason.Timeout
+            )
         val level = repository.data.value.localLinkLossAlarmLevel
         if (isLinkLoss && level != AlarmLevel.NONE) {
             Timber.tag(tag).log(Log.Level.APPLICATION, "The link was lost, signalling the alert: $level")

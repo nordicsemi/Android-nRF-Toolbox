@@ -387,6 +387,15 @@ class PRXManagerTest {
     }
 
     @Test
+    fun `the alert of the link loss ends when the device is connected again`() = runTest {
+        val reporter = Reporter(backgroundScope)
+        val phone = connect(reporter)
+
+        // Nothing was playing, but the alarm is stopped each time the profile starts.
+        assertTrue(phone.alarm.stopped >= 1)
+    }
+
+    @Test
     fun `the phone does not alert when the user disconnects`() = runTest {
         val reporter = Reporter(backgroundScope)
         val phone = connect(reporter)
