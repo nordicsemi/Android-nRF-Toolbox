@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,7 @@ internal fun FeatureButton(
     deviceAddress: String,
     isConnected: Boolean = true,
     values: List<DeviceValue> = emptyList(),
+    actions: (@Composable RowScope.() -> Unit)? = null,
     onDisconnect: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -129,6 +131,18 @@ internal fun FeatureButton(
                 ) {
                     values.forEach { DeviceValueItem(it) }
                 }
+            }
+            // The quick actions of the services, such as finding the device.
+            actions?.let {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = it,
+                )
             }
         }
     }

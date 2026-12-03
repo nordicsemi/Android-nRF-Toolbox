@@ -12,7 +12,7 @@ enum class Profile {
     HTS,
     LBS,
     RSCS,
-    //    PRX, TODO: Proximity is not implemented yet, it will be added in the future.
+    PRX,
     BATTERY,
     THROUGHPUT,
     UART,
@@ -32,6 +32,7 @@ enum class Profile {
         HTS -> "Health Thermometer"
         LBS -> "LED Button"
         RSCS -> "Running Speed and Cadence"
+        PRX -> "Proximity"
         BATTERY -> "Battery"
         THROUGHPUT -> "Throughput"
         UART -> "UART"

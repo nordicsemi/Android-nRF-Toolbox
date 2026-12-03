@@ -14,8 +14,15 @@ dependencies {
     implementation(project(":profile_data"))
     implementation(project(":profile_parsers"))
 
+    implementation(libs.androidx.core)
     implementation(libs.timber)
     implementation(nordic.log)
     implementation(nordic.blek.client.core.android)
     implementation(nordic.mcumgr.observability)
+
+    // Unit test dependencies
+    testImplementation(nordic.blek.client.android.mock)
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlin.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
