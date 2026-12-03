@@ -4,13 +4,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import no.nordicsemi.android.log.LogContract.Log
-import no.nordicsemi.android.toolbox.lib.utils.Profile as ServiceType
 import no.nordicsemi.android.toolbox.lib.utils.spec.IMMEDIATE_ALERT_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.LINK_LOSS_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.TX_POWER_SERVICE_UUID
@@ -28,6 +26,7 @@ import no.nordicsemi.kotlin.ble.server.LocalCharacteristic
 import no.nordicsemi.kotlin.ble.server.LocalService
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
+import no.nordicsemi.android.toolbox.lib.utils.Profile as ServiceType
 
 /**
  * The Proximity profile.
@@ -97,8 +96,7 @@ class PRXManager(
     override suspend fun CoroutineScope.initialize(peripheral: Peripheral<*, *>) {
         // The remote device asks this phone to alert. The writes are validated by the local server.
         localImmediateAlertCharacteristic.writes
-            .map { AlarmLevelParser.parse(it.value) }
-            .filterNotNull()
+            .mapNotNull { AlarmLevelParser.parse(it.value) }
             .onEach { level ->
                 Timber.tag(tag).log(Log.Level.APPLICATION, "The device asked to alert: $level")
                 repository.updateLocalAlarmLevel(level)
@@ -107,8 +105,7 @@ class PRXManager(
             .launchIn(this)
         // The remote device sets the alert level of this phone for the case the link is lost.
         localLinkLossCharacteristic.writes
-            .map { AlarmLevelParser.parse(it.value) }
-            .filterNotNull()
+            .mapNotNull { AlarmLevelParser.parse(it.value) }
             .onEach { level ->
                 Timber.tag(tag).log(Log.Level.APPLICATION, "The device set the link loss alert: $level")
                 repository.updateLocalLinkLossAlarmLevel(level)
@@ -157,9 +154,9 @@ class PRXManager(
     suspend fun alert(level: AlarmLevel) {
         val characteristic = immediateAlertCharacteristic ?: return
         try {
-            Timber.tag(tag).v("Asking the device to alert: $level...")
+            Timber.tag(tag).v("Requesting $level alert level...")
             characteristic.write(AlertLevelInputParser.parse(level), WriteType.WITHOUT_RESPONSE)
-            Timber.tag(tag).log(Log.Level.APPLICATION, "Asked the device to alert: $level")
+            Timber.tag(tag).log(Log.Level.APPLICATION, "Alert level changed to: $level")
             repository.updateRemoteAlarmLevel(level)
         } catch (e: CancellationException) {
             throw e
