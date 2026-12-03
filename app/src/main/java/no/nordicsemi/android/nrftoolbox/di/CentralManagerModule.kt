@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import no.nordicsemi.kotlin.ble.client.android.CentralManager
 import no.nordicsemi.kotlin.ble.client.android.native
 import no.nordicsemi.kotlin.ble.core.android.AndroidEnvironment
+import no.nordicsemi.kotlin.ble.core.log.Layer
 import no.nordicsemi.kotlin.ble.environment.android.NativeAndroidEnvironment
 import no.nordicsemi.kotlin.log.Log
 import no.nordicsemi.kotlin.log.timber.Timber
@@ -35,7 +36,7 @@ abstract class CentralManagerModule {
             environment: NativeAndroidEnvironment,
             scope: CoroutineScope
         ): CentralManager = CentralManager.native(environment, scope)
-            .apply { logger = Log.Sink.Timber { _, _ -> true } }
+            .apply { logger = Log.Sink.Timber { layer, _ -> layer != Layer.LINK } }
     }
 
     @Binds
