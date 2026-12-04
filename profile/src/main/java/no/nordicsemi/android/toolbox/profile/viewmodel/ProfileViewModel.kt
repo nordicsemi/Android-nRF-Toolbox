@@ -2,8 +2,11 @@ package no.nordicsemi.android.toolbox.profile.viewmodel
 
 import android.content.Context
 import android.content.Intent
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.ViewModel
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,37 +21,31 @@ import no.nordicsemi.android.analytics.AppAnalytics
 import no.nordicsemi.android.analytics.Link
 import no.nordicsemi.android.analytics.LinkOpenEvent
 import no.nordicsemi.android.common.logger.LoggerLauncher
-import no.nordicsemi.android.common.navigation.Navigator
-import no.nordicsemi.android.common.navigation.viewmodel.SimpleNavigationViewModel
 import no.nordicsemi.android.log.ILogSession
 import no.nordicsemi.android.service.profile.ProfileServiceManager
 import no.nordicsemi.android.service.profile.ServiceApi
-import no.nordicsemi.android.toolbox.profile.ProfileDestinationId
-import no.nordicsemi.android.toolbox.profile.argAddress
-import no.nordicsemi.android.toolbox.profile.argName
+import no.nordicsemi.android.toolbox.profile.ProfileKey
 import no.nordicsemi.android.toolbox.profile.manager.ChannelSoundingManager
 import no.nordicsemi.kotlin.ble.client.android.Peripheral
 import no.nordicsemi.kotlin.ble.core.ConnectionState
-import javax.inject.Inject
 
 private const val LOGGER_PACKAGE_NAME = "no.nordicsemi.android.log"
 
-@HiltViewModel
-internal class ProfileViewModel @Inject constructor(
+@HiltViewModel(assistedFactory = ProfileViewModel.Factory::class)
+internal class ProfileViewModel @AssistedInject constructor(
     private val profileServiceManager: ProfileServiceManager,
-    private val navigator: Navigator,
     private val analytics: AppAnalytics,
     @param:ApplicationContext private val context: Context,
-    savedStateHandle: SavedStateHandle,
-) : SimpleNavigationViewModel(navigator, savedStateHandle) {
-    val address: String
-    val name: String?
+    @Assisted key: ProfileKey,
+) : ViewModel() {
 
-    init {
-        val arg = parameterOf(ProfileDestinationId)
-        address = arg.getString(argAddress)!!
-        name = arg.getString(argName)
+    @AssistedFactory
+    interface Factory {
+        fun create(key: ProfileKey): ProfileViewModel
     }
+
+    val address: String = key.address
+    val name: String? = key.name
 
     private lateinit var peripheral: Peripheral
     private lateinit var serviceApi: ServiceApi
@@ -134,11 +131,11 @@ internal class ProfileViewModel @Inject constructor(
             }
 
             ConnectionEvent.NavigateUp -> {
+                // The navigation itself is done by the screen.
                 // Disconnect only if services are missing, otherwise leave connected
                 if ((_uiState.value as? ProfileUiState.Connected)?.deviceData?.notSupported == true) {
                     serviceApi.disconnect(address)
                 }
-                navigator.navigateUp()
             }
 
             ConnectionEvent.OnRetryClicked -> {

@@ -24,6 +24,7 @@ internal fun ProfileAppBar(
     navigateUp: () -> Unit,
     disconnect: () -> Unit,
     openLogger: () -> Unit,
+    showBackButton: Boolean = true,
 ) {
     NordicAppBar(
         title = {
@@ -34,6 +35,7 @@ internal fun ProfileAppBar(
             )
         },
         onNavigationButtonClick = navigateUp,
+        showBackButton = showBackButton,
         actions = {
             TextButton(
                 enabled = connectionState !is ProfileUiState.Disconnected,

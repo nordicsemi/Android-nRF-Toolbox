@@ -79,13 +79,23 @@ import no.nordicsemi.kotlin.ble.core.ConnectionState
 import no.nordicsemi.kotlin.ble.core.WriteType
 
 @Composable
-internal fun ProfileScreen() {
-    val profileViewModel: ProfileViewModel = hiltViewModel()
+fun ProfileScreen(
+    key: ProfileKey,
+    onNavigateUp: () -> Unit,
+    showBackButton: Boolean = true,
+) {
+    val profileViewModel = hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(
+        key = key.address,
+        creationCallback = { factory -> factory.create(key) },
+    )
     val uiState by profileViewModel.uiState.collectAsStateWithLifecycle()
 
     // Event handler now sends simpler, context-free events.
     val onEvent: (ConnectionEvent) -> Unit = { event ->
         profileViewModel.onEvent(event)
+        if (event == ConnectionEvent.NavigateUp) {
+            onNavigateUp()
+        }
     }
     // Handle back press to navigate up.
     BackHandler {
@@ -101,6 +111,7 @@ internal fun ProfileScreen() {
                 deviceAddress = profileViewModel.address,
                 connectionState = uiState,
                 navigateUp = { onEvent(ConnectionEvent.NavigateUp) },
+                showBackButton = showBackButton,
                 disconnect = { onEvent(ConnectionEvent.DisconnectEvent) },
                 openLogger = { onEvent(ConnectionEvent.OpenLoggerEvent) }
             )

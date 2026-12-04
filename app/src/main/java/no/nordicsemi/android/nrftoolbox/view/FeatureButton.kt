@@ -1,5 +1,6 @@
 package no.nordicsemi.android.nrftoolbox.view
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Badge
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedAssistChip
 import androidx.compose.material3.FilterChip
@@ -52,10 +54,16 @@ internal fun FeatureButton(
     values: List<DeviceValue> = emptyList(),
     actions: (@Composable RowScope.() -> Unit)? = null,
     onDisconnect: (() -> Unit)? = null,
+    isSelected: Boolean = false,
     onClick: () -> Unit
 ) {
     OutlinedCard(
         onClick = onClick,
+        // The device shown on the right pane, on large screens, is highlighted.
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Unspecified,
+        ),
+        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else CardDefaults.outlinedCardBorder(),
     ) {
         // The content of an offline device (waiting for reconnection) is dimmed.
         val dimmed = Modifier.alpha(if (isConnected) 1f else 0.5f)
