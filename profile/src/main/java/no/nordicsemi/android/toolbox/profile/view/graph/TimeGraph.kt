@@ -108,7 +108,9 @@ internal fun TimeGraph(
 
     Canvas(modifier = modifier) {
         val now = now
-        val windowMillis = window.inWholeMilliseconds.toFloat()
+        // Kept as Long: a Float can't represent the current time in milliseconds precisely
+        // (the step is over a minute), which would drop the older samples.
+        val windowMillis = window.inWholeMilliseconds
         val timeout = TIMEOUT.inWholeMilliseconds
         val visible = samples.filter { it.time >= now - windowMillis - timeout }
 
@@ -125,7 +127,7 @@ internal fun TimeGraph(
         val right = size.width - 1.dp.toPx()
         val plotTop = xLabelHeight / 2f
         val plotBottom = size.height - xLabelHeight - labelPadding
-        fun x(time: Long) = right - (now - time) / windowMillis * (right - left)
+        fun x(time: Long) = right - (now - time).toFloat() / windowMillis * (right - left)
         fun y(value: Float) = plotBottom - (value - bottom) / (top - bottom) * (plotBottom - plotTop)
 
         // Horizontal grid lines (dashed) with the values.
