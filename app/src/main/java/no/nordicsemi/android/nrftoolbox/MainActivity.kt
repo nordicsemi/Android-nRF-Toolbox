@@ -40,12 +40,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.window.core.layout.WindowSizeClass
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -151,9 +153,13 @@ private fun App() {
             entry<ProfileKey>(
                 metadata = ListDetailSceneStrategy.detailPane()
             ) { key ->
+                // When the list of devices is shown next to the device, there is no need to go back.
+                val twoPanes = currentWindowAdaptiveInfo().windowSizeClass
+                    .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
                 ProfileScreen(
                     key = key,
                     onNavigateUp = { backStack.removeLastOrNull() },
+                    showBackButton = !twoPanes,
                 )
             }
         }

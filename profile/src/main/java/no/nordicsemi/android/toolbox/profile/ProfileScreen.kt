@@ -82,6 +82,7 @@ import no.nordicsemi.kotlin.ble.core.WriteType
 fun ProfileScreen(
     key: ProfileKey,
     onNavigateUp: () -> Unit,
+    showBackButton: Boolean = true,
 ) {
     val profileViewModel = hiltViewModel<ProfileViewModel, ProfileViewModel.Factory>(
         key = key.address,
@@ -110,6 +111,7 @@ fun ProfileScreen(
                 deviceAddress = profileViewModel.address,
                 connectionState = uiState,
                 navigateUp = { onEvent(ConnectionEvent.NavigateUp) },
+                showBackButton = showBackButton,
                 disconnect = { onEvent(ConnectionEvent.DisconnectEvent) },
                 openLogger = { onEvent(ConnectionEvent.OpenLoggerEvent) }
             )

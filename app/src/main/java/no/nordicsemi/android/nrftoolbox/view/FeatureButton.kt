@@ -61,7 +61,7 @@ internal fun FeatureButton(
         onClick = onClick,
         // The device shown on the right pane, on large screens, is highlighted.
         colors = CardDefaults.outlinedCardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Unspecified,
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Unspecified,
         ),
         border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else CardDefaults.outlinedCardBorder(),
     ) {
