@@ -186,14 +186,16 @@ internal fun TimeGraph(
                 }
             }
             // The parts, with the area below the line.
-            val fill = Brush.verticalGradient(
-                colors = listOf(color.copy(alpha = 0.28f), color.copy(alpha = 0f)),
-                startY = plotTop,
-                endY = plotBottom,
-            )
             parts.forEach { part ->
                 val points = part.map { it.point() }
                 if (points.size > 1) {
+                    // The gradient starts at the highest point of the part, so it stays visible
+                    // also when the line is close to the bottom of the plot.
+                    val fill = Brush.verticalGradient(
+                        colors = listOf(color.copy(alpha = 0.45f), color.copy(alpha = 0.12f)),
+                        startY = points.minOf { it.y },
+                        endY = plotBottom,
+                    )
                     val line = Path().apply {
                         moveTo(points.first().x, points.first().y)
                         points.drop(1).forEach { lineTo(it.x, it.y) }
