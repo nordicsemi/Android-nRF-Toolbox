@@ -136,6 +136,7 @@ private fun App() {
                     onConnectDevice = { backStack.showDetail(ScannerKey) },
                     onDeviceSelected = { address, name -> backStack.showDetail(ProfileKey(address, name)) },
                     selectedAddress = (backStack.lastOrNull() as? ProfileKey)?.address,
+                    scannerOpen = backStack.lastOrNull() is ScannerKey,
                 )
             }
             entry<ScannerKey>(

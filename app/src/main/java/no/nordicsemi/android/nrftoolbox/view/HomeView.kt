@@ -55,6 +55,7 @@ internal fun HomeView(
     onConnectDevice: () -> Unit,
     onDeviceSelected: (address: String, name: String?) -> Unit,
     selectedAddress: String? = null,
+    scannerOpen: Boolean = false,
 ) {
     val viewModel = hiltViewModel<HomeViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -82,7 +83,8 @@ internal fun HomeView(
             )
          },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            // Hidden when the scanner is already open next to the list.
+            if (!scannerOpen) ExtendedFloatingActionButton(
                 onClick = { onEvent(UiEvent.OnConnectDeviceClick) },
                 icon = {
                     Icon(
