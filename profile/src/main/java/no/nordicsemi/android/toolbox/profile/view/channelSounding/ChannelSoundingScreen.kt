@@ -74,6 +74,7 @@ import no.nordicsemi.android.toolbox.profile.data.SessionCloseReasonProvider
 import no.nordicsemi.android.toolbox.profile.data.SessionClosedReason
 import no.nordicsemi.android.toolbox.profile.data.SightType
 import no.nordicsemi.android.toolbox.profile.data.TechnologyAvailability
+import no.nordicsemi.android.toolbox.profile.data.TimedValue
 import no.nordicsemi.android.toolbox.profile.data.UpdateRate
 import no.nordicsemi.android.toolbox.profile.manager.ChannelSoundingManager
 import no.nordicsemi.android.toolbox.profile.viewmodel.ChannelSoundingEvent
@@ -526,7 +527,7 @@ private fun SessionError(reason: SessionCloseReasonProvider) {
 }
 
 @Composable
-private fun RecentMeasurementsChart(previousMeasurements: List<Float>) {
+private fun RecentMeasurementsChart(previousMeasurements: List<TimedValue>) {
     OutlinedCard {
         SectionTitle(
             icon = Icons.AutoMirrored.Filled.ShowChart,
@@ -537,7 +538,7 @@ private fun RecentMeasurementsChart(previousMeasurements: List<Float>) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(250.dp)
-                .padding(horizontal = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             previousData = previousMeasurements
         )
     }

@@ -32,7 +32,6 @@ dependencies {
     implementation(nordic.blek.client.core.android)
     implementation(nordic.mcumgr.observability)
 
-    implementation(libs.chart)
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.compose.material.icons.extended)
 

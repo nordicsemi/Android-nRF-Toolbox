@@ -73,9 +73,6 @@ Please, read the library documentation on GitHub for more information about the 
 
 The [Kotlin-Utils-Library](https://github.com/nordicsemi/Kotlin-Util-Library.git) is used for different `ByteArray` operations during profile data parsing.
 
-The graph in the HRM profile is created using the [MPAndroidChart v3.1.0](https://github.com/PhilJay/MPAndroidChart)
-contribution based on the [Apache 2.0 license](http://www.apache.org/licenses/LICENSE-2.0).
-
 ### Note
 - Android 6.0 or newer is required. Android 5.0 was supported until version 4.1.4.
 - Compatible with nRF5 devices running samples from the Nordic SDK and other devices implementing

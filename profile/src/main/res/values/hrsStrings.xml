@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hrs_section_data">Heart rate</string>
-    <string name="hrs_zoom_icon">Icon to zoom chart in or out</string>
+    <string name="hrs_graph_bpm">Beats per minute</string>
     <string name="body_sensor_location">Body sensor location</string>
 </resources>
