@@ -1,6 +1,7 @@
 package no.nordicsemi.android.toolbox.profile.viewmodel
 
 import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,6 +30,8 @@ import no.nordicsemi.android.toolbox.profile.manager.ChannelSoundingManager
 import no.nordicsemi.kotlin.ble.client.android.Peripheral
 import no.nordicsemi.kotlin.ble.core.ConnectionState
 import javax.inject.Inject
+
+private const val LOGGER_PACKAGE_NAME = "no.nordicsemi.android.log"
 
 @HiltViewModel
 internal class ProfileViewModel @Inject constructor(
@@ -156,6 +159,14 @@ internal class ProfileViewModel @Inject constructor(
 
     private fun openLogger() {
         analytics.logEvent(LinkOpenEvent(Link.LOGGER))
-        LoggerLauncher.launch(context, logSession)
+        // The session is null when nRF Logger refused to create it, for example when the app
+        // was not granted the LOG permission (it was installed before nRF Logger). In that case
+        // LoggerLauncher would open Google Play, even if nRF Logger is installed.
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(LOGGER_PACKAGE_NAME)
+        if (logSession == null && launchIntent != null) {
+            context.startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } else {
+            LoggerLauncher.launch(context, logSession)
+        }
     }
 }
