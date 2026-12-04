@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -42,16 +43,32 @@ import no.nordicsemi.android.common.analytics.view.AnalyticsPermissionButton
 import no.nordicsemi.android.common.ui.view.NordicAppBar
 import no.nordicsemi.android.nrftoolbox.BuildConfig
 import no.nordicsemi.android.nrftoolbox.R
+import no.nordicsemi.android.nrftoolbox.viewmodel.GITHUB_REPO_URL
 import no.nordicsemi.android.nrftoolbox.viewmodel.HomeViewModel
+import no.nordicsemi.android.nrftoolbox.viewmodel.NORDIC_DEV_ZONE_URL
 import no.nordicsemi.android.nrftoolbox.viewmodel.UiEvent
 import no.nordicsemi.android.toolbox.lib.utils.Profile
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HomeView() {
+internal fun HomeView(
+    onConnectDevice: () -> Unit,
+    onDeviceSelected: (address: String, name: String?) -> Unit,
+    selectedAddress: String? = null,
+) {
     val viewModel = hiltViewModel<HomeViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val onEvent: (UiEvent) -> Unit = { viewModel.onClickEvent(it) }
+    val uriHandler = LocalUriHandler.current
+    val onEvent: (UiEvent) -> Unit = { event ->
+        viewModel.onClickEvent(event)
+        when (event) {
+            UiEvent.OnConnectDeviceClick -> onConnectDevice()
+            is UiEvent.OnDeviceClick -> onDeviceSelected(event.deviceAddress, event.name)
+            UiEvent.OnGitHubClick -> uriHandler.openUri(GITHUB_REPO_URL)
+            UiEvent.OnNordicDevZoneClick -> uriHandler.openUri(NORDIC_DEV_ZONE_URL)
+            is UiEvent.OnDisconnectClick -> {}
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -115,6 +132,7 @@ internal fun HomeView() {
                             values = deviceData.values(),
                             actions = deviceData.actions(),
                             onDisconnect = { onEvent(UiEvent.OnDisconnectClick(peripheral.address)) },
+                            isSelected = peripheral.address == selectedAddress,
                             onClick = {
                                 onEvent(
                                     UiEvent.OnDeviceClick(
@@ -179,6 +197,7 @@ private fun DeviceItem(
     values: List<DeviceValue>,
     actions: (@Composable RowScope.() -> Unit)?,
     onDisconnect: () -> Unit,
+    isSelected: Boolean,
     onClick: () -> Unit,
 ) {
     val profileNames = profiles.map { it.toString() }
@@ -196,6 +215,7 @@ private fun DeviceItem(
             values = values,
             actions = actions,
             onDisconnect = onDisconnect,
+            isSelected = isSelected,
             onClick = onClick,
         )
         return
@@ -211,6 +231,7 @@ private fun DeviceItem(
             values = values,
             actions = actions,
             onDisconnect = onDisconnect,
+            isSelected = isSelected,
             onClick = onClick,
         )
         return
@@ -254,6 +275,7 @@ private fun DeviceItem(
         values = values,
         actions = actions,
         onDisconnect = onDisconnect,
+        isSelected = isSelected,
         onClick = onClick,
     )
 }

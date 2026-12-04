@@ -35,6 +35,7 @@ plugins {
     // https://github.com/nordicsemi/Nordic-Gradle-Plugins/blob/main/plugins/src/main/kotlin/HiltComposeConventionPlugin.kt
     alias(libs.plugins.nordic.feature.hilt.compose)
     alias(libs.plugins.kotlin.parcelize)
+    alias(libs.plugins.kotlin.serialization)
 }
 if (getGradle().startParameter.taskRequests.toString().contains("Release")) {
     apply(plugin = "com.google.gms.google-services")
@@ -54,7 +55,6 @@ dependencies {
     implementation(project(":profile_parsers"))
     implementation(project(":profile_manager"))
 
-    implementation(nordic.navigation)
     implementation(nordic.theme)
     implementation(nordic.logger)
     implementation(nordic.analytics)
@@ -66,6 +66,12 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewModel.navigation3)
+    implementation(libs.androidx.compose.material3.adaptive)
+    implementation(libs.androidx.compose.material3.adaptive.layout)
+    implementation("androidx.compose.material3.adaptive:adaptive-navigation3:1.3.0")
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.runtime)
 

@@ -1,7 +1,5 @@
 package no.nordicsemi.android.nrftoolbox.viewmodel
 
-import android.os.Bundle
-import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,25 +12,19 @@ import kotlinx.coroutines.launch
 import no.nordicsemi.android.analytics.AppAnalytics
 import no.nordicsemi.android.analytics.Link
 import no.nordicsemi.android.analytics.LinkOpenEvent
-import no.nordicsemi.android.common.navigation.Navigator
-import no.nordicsemi.android.nrftoolbox.ScannerDestinationId
 import no.nordicsemi.android.service.profile.ProfileServiceManager
 import no.nordicsemi.android.service.profile.ServiceApi
-import no.nordicsemi.android.toolbox.profile.ProfileDestinationId
-import no.nordicsemi.android.toolbox.profile.argAddress
-import no.nordicsemi.android.toolbox.profile.argName
 import javax.inject.Inject
 
 internal data class HomeViewState(
     val connectedDevices: Map<String, ServiceApi.DeviceData> = emptyMap(),
 )
 
-private const val GITHUB_REPO_URL = "https://github.com/nordicsemi/Android-nRF-Toolbox"
-private const val NORDIC_DEV_ZONE_URL = "https://devzone.nordicsemi.com/"
+internal const val GITHUB_REPO_URL = "https://github.com/nordicsemi/Android-nRF-Toolbox"
+internal const val NORDIC_DEV_ZONE_URL = "https://devzone.nordicsemi.com/"
 
 @HiltViewModel
 internal class HomeViewModel @Inject constructor(
-    private val navigator: Navigator,
     private val profileServiceManager: ProfileServiceManager,
     private val analytics: AppAnalytics,
 ) : ViewModel() {
@@ -55,30 +47,19 @@ internal class HomeViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Handles the events that are not navigation. Navigation and opening links is done by the view.
+     */
     fun onClickEvent(event: UiEvent) {
         when (event) {
-            UiEvent.OnConnectDeviceClick -> navigator.navigateTo(ScannerDestinationId)
-            is UiEvent.OnDeviceClick -> {
-                val bundle = Bundle().apply {
-                    putString(argAddress, event.deviceAddress)
-                    putString(argName, event.name)
-                }
-                navigator.navigateTo(ProfileDestinationId, bundle)
-            }
-
             is UiEvent.OnDisconnectClick -> api?.disconnect(event.deviceAddress)
 
-            UiEvent.OnGitHubClick -> {
-                // Log the event for analytics.
-                analytics.logEvent(LinkOpenEvent(Link.GITHUB))
-                navigator.open(GITHUB_REPO_URL.toUri())
-            }
+            // Log the events for analytics.
+            UiEvent.OnGitHubClick -> analytics.logEvent(LinkOpenEvent(Link.GITHUB))
+            UiEvent.OnNordicDevZoneClick -> analytics.logEvent(LinkOpenEvent(Link.DEV_ZONE))
 
-            UiEvent.OnNordicDevZoneClick -> {
-                // Log the event for analytics.
-                analytics.logEvent(LinkOpenEvent(Link.DEV_ZONE))
-                navigator.open(NORDIC_DEV_ZONE_URL.toUri())
-            }
+            UiEvent.OnConnectDeviceClick,
+            is UiEvent.OnDeviceClick -> {}
         }
     }
 

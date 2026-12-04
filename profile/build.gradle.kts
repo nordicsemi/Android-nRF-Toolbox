@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.nordic.kotlin)
     // https://github.com/nordicsemi/Nordic-Gradle-Plugins/blob/main/plugins/src/main/kotlin/HiltComposeConventionPlugin.kt
     alias(libs.plugins.nordic.feature.hilt.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -22,7 +23,6 @@ dependencies {
     implementation(project(":lib_storage"))
 
     implementation(nordic.core)
-    implementation(nordic.navigation)
     implementation(nordic.ui)
     implementation(nordic.theme)
     implementation(nordic.permissions.ble)
@@ -33,6 +33,10 @@ dependencies {
     implementation(nordic.mcumgr.observability)
 
     implementation(libs.androidx.lifecycle.service)
+    implementation(libs.androidx.activity.compose)
+    api(libs.androidx.navigation3.runtime)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.androidx.compose.material.icons.extended)
 
     // DataStore

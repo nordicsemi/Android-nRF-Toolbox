@@ -33,16 +33,35 @@ package no.nordicsemi.android.nrftoolbox
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import dagger.hilt.android.AndroidEntryPoint
 import no.nordicsemi.android.common.analytics.view.AnalyticsPermissionRequestDialog
-import no.nordicsemi.android.common.navigation.NavigationView
+import no.nordicsemi.android.common.scanner.DeviceSelected
+import no.nordicsemi.android.common.scanner.ScannerScreen
+import no.nordicsemi.android.common.scanner.ScanningCancelled
 import no.nordicsemi.android.common.theme.NordicActivity
 import no.nordicsemi.android.common.theme.NordicTheme
-import no.nordicsemi.android.toolbox.profile.ProfileDestination
+import no.nordicsemi.android.nrftoolbox.view.HomeView
+import no.nordicsemi.android.toolbox.profile.ProfileKey
+import no.nordicsemi.android.toolbox.profile.ProfileScreen
 
 @AndroidEntryPoint
 class MainActivity : NordicActivity() {
@@ -56,12 +75,87 @@ class MainActivity : NordicActivity() {
                     color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    NavigationView(HomeDestinations + ScannerDestination + ProfileDestination)
+                    App()
                 }
 
                 AnalyticsPermissionRequestDialog()
             }
         }
     }
+}
 
+/**
+ * The navigation of the app.
+ *
+ * On small screens the home screen, the scanner and the device are separate screens. On large
+ * screens (like a tablet in landscape) the list of devices is on the left, and the scanner or the
+ * selected device on the right.
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+private fun App() {
+    val backStack = rememberNavBackStack(HomeKey)
+    val sceneStrategy = rememberListDetailSceneStrategy<NavKey>()
+
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        sceneStrategies = listOf(sceneStrategy),
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        entryProvider = entryProvider {
+            entry<HomeKey>(
+                metadata = ListDetailSceneStrategy.listPane(
+                    detailPlaceholder = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.select_device),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                )
+            ) {
+                HomeView(
+                    onConnectDevice = { backStack.showDetail(ScannerKey) },
+                    onDeviceSelected = { address, name -> backStack.showDetail(ProfileKey(address, name)) },
+                    selectedAddress = (backStack.lastOrNull() as? ProfileKey)?.address,
+                )
+            }
+            entry<ScannerKey>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) {
+                ScannerScreen(
+                    modifier = Modifier.background(MaterialTheme.colorScheme.background),
+                    cancellable = true,
+                    onResultSelected = {
+                        when (it) {
+                            is DeviceSelected -> {
+                                val peripheral = it.scanResult.peripheral
+                                backStack.showDetail(ProfileKey(peripheral.address, peripheral.name))
+                            }
+
+                            ScanningCancelled -> backStack.removeLastOrNull()
+                        }
+                    }
+                )
+            }
+            entry<ProfileKey>(
+                metadata = ListDetailSceneStrategy.detailPane()
+            ) { key ->
+                ProfileScreen(
+                    key = key,
+                    onNavigateUp = { backStack.removeLastOrNull() },
+                )
+            }
+        }
+    )
 }
