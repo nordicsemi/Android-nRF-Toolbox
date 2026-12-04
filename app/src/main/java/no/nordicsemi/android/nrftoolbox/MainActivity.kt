@@ -41,11 +41,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.window.core.layout.WindowSizeClass
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -97,7 +99,11 @@ class MainActivity : NordicActivity() {
 @Composable
 private fun App() {
     val backStack = rememberNavBackStack(HomeKey)
-    val sceneStrategy = rememberListDetailSceneStrategy<NavKey>()
+    // The default spacer between the panes is 24 dp, which together with the padding of the
+    // list looks too wide.
+    val directive = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
+        .copy(horizontalPartitionSpacerSize = 0.dp)
+    val sceneStrategy = rememberListDetailSceneStrategy<NavKey>(directive = directive)
 
     NavDisplay(
         backStack = backStack,
