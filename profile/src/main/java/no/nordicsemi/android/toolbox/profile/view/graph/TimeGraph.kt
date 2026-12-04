@@ -1,9 +1,11 @@
 package no.nordicsemi.android.toolbox.profile.view.graph
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import no.nordicsemi.android.toolbox.profile.data.TimedValue
 import java.util.Locale
 import kotlin.math.ceil
@@ -41,14 +44,19 @@ private val STEPS = listOf(0.5f, 1f, 2f, 5f, 10f, 20f, 50f, 100f)
  * A graph of values in time.
  *
  * The graph moves to the left with a constant speed, and the right edge is "now". It shows the last
- * [window] and doesn't scroll or zoom. The range of the vertical axis is extended to fit the values.
+ * [window] and doesn't scroll or zoom.
+ *
+ * By default, the vertical axis always contains [range] and is extended to fit the values. When
+ * [minSpan] is set, the axis fits the visible values instead, so even small changes are visible,
+ * and [range] is shown only when there are no values.
  *
  * The line is broken when the value is `null` or when there was no value for a few seconds.
  *
  * It is modeled on the RSSI graph of the Kotlin BLE Library sample app.
  *
  * @param samples The samples, the newest last.
- * @param range The minimum range of the vertical axis.
+ * @param range The minimum range of the vertical axis, or the default one if [minSpan] is set.
+ * @param minSpan If set, the vertical axis fits the visible values, but is never smaller than this.
  * @param modifier The modifier.
  * @param color The color of the line.
  * @param showDots Whether to draw a dot for each sample. Useful for rare samples.
@@ -61,6 +69,7 @@ internal fun TimeGraph(
     samples: List<TimedValue>,
     range: ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
+    minSpan: Float? = null,
     color: Color = MaterialTheme.colorScheme.primary,
     showDots: Boolean = false,
     bridgeGaps: Boolean = false,
@@ -82,19 +91,30 @@ internal fun TimeGraph(
         }
     }
 
+    // The vertical axis. It changes when the values leave it, and is animated to avoid jumps.
+    val axis by remember(samples, range, minSpan, window) {
+        derivedStateOf {
+            val from = now - window.inWholeMilliseconds
+            val values = samples.filter { it.time >= from }.mapNotNull { it.value }
+            axisFor(values, range, minSpan)
+        }
+    }
+    val animatedBottom = remember { Animatable(axis.bottom) }
+    val animatedTop = remember { Animatable(axis.top) }
+    LaunchedEffect(axis) {
+        launch { animatedBottom.animateTo(axis.bottom) }
+        launch { animatedTop.animateTo(axis.top) }
+    }
+
     Canvas(modifier = modifier) {
         val now = now
         val windowMillis = window.inWholeMilliseconds.toFloat()
         val timeout = TIMEOUT.inWholeMilliseconds
         val visible = samples.filter { it.time >= now - windowMillis - timeout }
-        val values = visible.mapNotNull { it.value }
 
-        // The vertical range is extended to the nearest step.
-        val rawBottom = min(range.start, values.minOrNull() ?: range.start)
-        val rawTop = max(range.endInclusive, values.maxOrNull() ?: range.endInclusive)
-        val step = STEPS.firstOrNull { (rawTop - rawBottom) / it <= 5f } ?: STEPS.last()
-        val bottom = floor(rawBottom / step) * step
-        val top = ceil(rawTop / step) * step
+        val bottom = animatedBottom.value
+        val top = animatedTop.value
+        val step = axis.step
         val format = if (step < 1f) "%.1f" else "%.0f"
 
         // The plot area, leaving space for the labels.
@@ -111,8 +131,8 @@ internal fun TimeGraph(
         // Horizontal grid lines (dashed) with the values.
         val gridWidth = 1.dp.toPx()
         val dashed = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
-        var gridValue = bottom
-        while (gridValue <= top + step / 2f) {
+        var gridValue = ceil(bottom / step) * step
+        while (gridValue <= top + step / 1000f) {
             val gy = y(gridValue)
             drawLine(gridColor, Offset(left, gy), Offset(right, gy), strokeWidth = gridWidth, pathEffect = dashed)
             val text = label(String.format(Locale.getDefault(), format, gridValue))
@@ -201,4 +221,26 @@ internal fun TimeGraph(
                 }
         }
     }
+}
+
+private data class Axis(val bottom: Float, val top: Float, val step: Float)
+
+/** Returns the vertical axis for the given [values], rounded to the nearest step. */
+private fun axisFor(values: List<Float>, range: ClosedFloatingPointRange<Float>, minSpan: Float?): Axis {
+    var low = range.start
+    var high = range.endInclusive
+    if (minSpan == null) {
+        low = min(low, values.minOrNull() ?: low)
+        high = max(high, values.maxOrNull() ?: high)
+    } else if (values.isNotEmpty()) {
+        low = values.min()
+        high = values.max()
+        if (high - low < minSpan) {
+            val center = (low + high) / 2f
+            low = center - minSpan / 2f
+            high = center + minSpan / 2f
+        }
+    }
+    val step = STEPS.firstOrNull { (high - low) / it <= 5f } ?: STEPS.last()
+    return Axis(floor(low / step) * step, ceil(high / step) * step, step)
 }

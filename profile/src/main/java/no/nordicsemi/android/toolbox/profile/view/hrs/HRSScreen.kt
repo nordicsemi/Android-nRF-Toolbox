@@ -53,6 +53,7 @@ internal fun HRSScreen(manager: HRSManager) {
         TimeGraph(
             samples = hrsServiceData.heartRateHistory,
             range = 50f..120f,
+            minSpan = 20f,
             color = HEART_RATE_COLOR,
             modifier = Modifier
                 .fillMaxWidth()
