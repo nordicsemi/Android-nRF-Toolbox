@@ -64,7 +64,7 @@ private const val DEBUG_ALLOW_RSSI_RANGING = false
 private val RAS_FEATURES = Uuid.parse("00002C14-0000-1000-8000-00805F9B34FB")
 
 /** How long the distances are kept, for the graph. */
-private const val HISTORY_MILLIS = 60_000L
+private const val HISTORY_MILLIS = 40_000L
 
 /**
  * Manages the Ranging Service (RAS) and the Channel Sounding ranging session for a single

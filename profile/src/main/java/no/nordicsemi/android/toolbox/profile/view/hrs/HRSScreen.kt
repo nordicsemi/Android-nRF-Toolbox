@@ -45,20 +45,19 @@ internal fun HRSScreen(manager: HRSManager) {
             title = stringResource(id = R.string.hrs_section_data),
         )
 
-        if (hrsServiceData.heartRateHistory.size > 1) {
-            Text(
-                text = stringResource(R.string.hrs_graph_bpm),
-                style = MaterialTheme.typography.labelMedium,
-            )
-            TimeGraph(
-                samples = hrsServiceData.heartRateHistory,
-                range = 50f..120f,
-                color = HEART_RATE_COLOR,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp),
-            )
-        }
+        // Always shown, so that the card doesn't change its size when the data arrives.
+        Text(
+            text = stringResource(R.string.hrs_graph_bpm),
+            style = MaterialTheme.typography.labelMedium,
+        )
+        TimeGraph(
+            samples = hrsServiceData.heartRateHistory,
+            range = 50f..120f,
+            color = HEART_RATE_COLOR,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp),
+        )
 
         hrsServiceData.heartRate?.let {
             Row(

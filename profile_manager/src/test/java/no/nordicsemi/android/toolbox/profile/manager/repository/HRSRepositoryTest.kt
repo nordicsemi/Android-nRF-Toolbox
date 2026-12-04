@@ -28,8 +28,30 @@ class HRSRepositoryTest {
         val repository = HRSRepository()
 
         repository.updateHRSData(heartRate(60), time = 1_000L)
-        repository.updateHRSData(heartRate(70), time = 100_000L)
+        repository.updateHRSData(heartRate(70), time = 41_000L)
 
-        assertEquals(listOf(TimedValue(100_000L, 70f)), repository.data.value.heartRateHistory)
+        assertEquals(listOf(TimedValue(41_000L, 70f)), repository.data.value.heartRateHistory)
+    }
+
+    @Test
+    fun `a delayed heart rate delivered with the next one is moved back by one period`() {
+        val repository = HRSRepository()
+        // The notifications are sent every second, but the 4th one is delivered together with the 5th.
+        listOf(0L, 1_000L, 2_000L, 3_000L, 5_000L, 5_004L).forEachIndexed { i, time ->
+            repository.updateHRSData(heartRate(60 + i), time = time)
+        }
+
+        assertEquals(
+            listOf(0L, 1_000L, 2_000L, 3_000L, 4_004L, 5_004L),
+            repository.data.value.heartRateHistory.map { it.time },
+        )
+    }
+
+    @Test
+    fun `heart rates delivered on time are not moved`() {
+        val repository = HRSRepository()
+        listOf(0L, 960L, 1_920L, 2_880L).forEach { repository.updateHRSData(heartRate(60), time = it) }
+
+        assertEquals(listOf(0L, 960L, 1_920L, 2_880L), repository.data.value.heartRateHistory.map { it.time })
     }
 }
