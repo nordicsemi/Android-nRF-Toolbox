@@ -116,10 +116,24 @@ private fun ChannelSoundingView(
 ) {
     val action = channelSoundingState.rangingSessionAction
 
-    // Fatal errors replace the whole screen - the user cannot recover by starting a session.
+    // Fatal errors replace the controls - the user cannot recover by starting a session.
+    // The host capabilities, if known, are still shown below the error, as they explain it.
     val fatalReason = (action as? RangingSessionAction.OnError)?.reason?.takeIf { it.isFatal() }
     if (fatalReason != null) {
-        SessionError(reason = fatalReason)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SessionError(reason = fatalReason)
+            channelSoundingState.capabilities?.let {
+                var expanded by rememberSaveable { mutableStateOf(true) }
+                CapabilitiesCard(
+                    capabilities = it,
+                    expanded = expanded,
+                    onExpandedChange = { expanded = it },
+                )
+            }
+        }
         return
     }
 
