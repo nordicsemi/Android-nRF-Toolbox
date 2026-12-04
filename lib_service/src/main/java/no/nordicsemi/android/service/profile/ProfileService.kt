@@ -172,8 +172,20 @@ internal class ProfileService : NotificationService() {
      * Observes the connection state of the given peripheral and updates the service state accordingly.
      */
     private fun CoroutineScope.observeConnectionState(peripheral: Peripheral) {
+        // The state flow starts with the current state, which for a peripheral that is not connected
+        // yet is Disconnected. It must not be treated as a disconnection, as it would remove the
+        // logger (and the log session) just created for this connection.
+        var connectionStarted = false
         peripheral.state
             .onEach { state ->
+                if (state is ConnectionState.Connecting || state is ConnectionState.Connected) {
+                    connectionStarted = true
+                }
+                when (state) {
+                    is ConnectionState.Disconnecting,
+                    is ConnectionState.Disconnected -> if (!connectionStarted) return@onEach
+                    else -> {}
+                }
                 when (state) {
                     is ConnectionState.Disconnecting -> {
                         _disconnectionEvent.emit(ServiceApi.DisconnectionEvent(peripheral.address))
