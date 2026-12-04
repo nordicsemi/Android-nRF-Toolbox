@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -36,10 +37,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import no.nordicsemi.android.common.ui.view.SectionTitle
 import no.nordicsemi.android.toolbox.profile.R
+import no.nordicsemi.android.toolbox.profile.data.TimedValue
 import no.nordicsemi.android.toolbox.profile.manager.PRXManager
 import no.nordicsemi.android.toolbox.profile.parser.prx.AlarmLevel
 import no.nordicsemi.android.toolbox.profile.parser.prx.PRXData
 import no.nordicsemi.android.toolbox.profile.parser.prx.RssiSample
+import no.nordicsemi.android.toolbox.profile.view.graph.TimeGraph
 import no.nordicsemi.android.toolbox.profile.viewmodel.PRXEvent
 import no.nordicsemi.android.toolbox.profile.viewmodel.PRXViewModel
 import no.nordicsemi.android.ui.view.KeyValueColumn
@@ -212,8 +215,9 @@ private fun SignalSection(state: PRXData) {
                 text = stringResource(if (showDistance) R.string.prx_graph_distance else R.string.prx_graph_rssi),
                 style = MaterialTheme.typography.labelMedium,
             )
-            SignalGraph(
-                samples = history,
+            TimeGraph(
+                samples = remember(history) { history.map { TimedValue(it.time, it.value) } },
+                showDots = true,
                 range = if (showDistance) 0f..2f else -90f..-40f,
                 modifier = Modifier
                     .fillMaxWidth()

@@ -40,6 +40,7 @@ import no.nordicsemi.android.toolbox.profile.data.LocationType
 import no.nordicsemi.android.toolbox.profile.data.RangingOptions
 import no.nordicsemi.android.toolbox.profile.data.RangingSessionAction
 import no.nordicsemi.android.toolbox.profile.data.RangingSessionFailedReason
+import no.nordicsemi.android.toolbox.profile.data.TimedValue
 import no.nordicsemi.android.toolbox.profile.data.RangingTechnology
 import no.nordicsemi.android.toolbox.profile.data.SessionClosedReason
 import no.nordicsemi.android.toolbox.profile.data.SightType
@@ -61,6 +62,9 @@ import no.nordicsemi.android.toolbox.lib.utils.Profile as ServiceType
 private const val DEBUG_ALLOW_RSSI_RANGING = false
 
 private val RAS_FEATURES = Uuid.parse("00002C14-0000-1000-8000-00805F9B34FB")
+
+/** How long the distances are kept, for the graph. */
+private const val HISTORY_MILLIS = 40_000L
 
 /**
  * Manages the Ranging Service (RAS) and the Channel Sounding ranging session for a single
@@ -95,7 +99,8 @@ class ChannelSoundingManager(
     }
 
     private var activeSession: RangingSession? = null
-    private val previousRangingData = mutableListOf<Float>()
+    /** The recent distances, for the graph. A `null` value means that the distance was not available. */
+    private val previousRangingData = mutableListOf<TimedValue>()
 
     /** Guards [requestHostCapabilitiesOnce] so host capabilities are fetched only once per connection. */
     private var capabilitiesRequested = false
@@ -400,7 +405,9 @@ class ChannelSoundingManager(
         }
 
         override fun onResults(peer: RangingDevice, data: RangingData) {
-            data.distance?.measurement?.let { previousRangingData.add(it.toFloat()) }
+            val time = System.currentTimeMillis()
+            previousRangingData.add(TimedValue(time, data.distance?.measurement?.toFloat()))
+            previousRangingData.removeAll { it.time <= time - HISTORY_MILLIS }
             repository.updateSessionAction(
                 RangingSessionAction.OnResult(
                     data = data.toCsRangingData(),

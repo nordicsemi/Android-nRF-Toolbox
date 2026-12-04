@@ -1,24 +1,19 @@
 package no.nordicsemi.android.toolbox.profile.view.hrs
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,12 +22,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import no.nordicsemi.android.common.ui.view.SectionTitle
 import no.nordicsemi.android.toolbox.profile.R
 import no.nordicsemi.android.toolbox.profile.manager.HRSManager
-import no.nordicsemi.android.toolbox.profile.viewmodel.HRSEvent
-import no.nordicsemi.android.toolbox.profile.viewmodel.HRSEvent.SwitchZoomEvent
+import no.nordicsemi.android.toolbox.profile.view.graph.TimeGraph
 import no.nordicsemi.android.toolbox.profile.viewmodel.HRSViewModel
 import no.nordicsemi.android.ui.view.KeyValueColumn
 import no.nordicsemi.android.ui.view.ScreenSection
 import no.nordicsemi.android.ui.view.animate.AnimatedHeart
+
+/** The color of the heart rate line, the same in both themes, like the heart. */
+private val HEART_RATE_COLOR = Color(0xFFE53935)
 
 @Composable
 internal fun HRSScreen(manager: HRSManager) {
@@ -41,18 +38,27 @@ internal fun HRSScreen(manager: HRSManager) {
         creationCallback = { factory -> factory.create(manager) }
     )
     val hrsServiceData by hrsViewModel.state.collectAsStateWithLifecycle()
-    val onClickEvent: (HRSEvent) -> Unit = { hrsViewModel.onEvent(it) }
 
-    ScreenSection{
+    ScreenSection {
         SectionTitle(
-            icon = Icons.Default.MonitorHeart,
+            painter = painterResource(R.drawable.ic_hrs),
             title = stringResource(id = R.string.hrs_section_data),
-            menu = {
-                MagnifyingGlass(hrsServiceData.zoomIn) { onClickEvent(it) }
-            }
         )
 
-        LineChartView(hrsServiceData, hrsServiceData.zoomIn)
+        // Always shown, so that the card doesn't change its size when the data arrives.
+        Text(
+            text = stringResource(R.string.hrs_graph_bpm),
+            style = MaterialTheme.typography.labelMedium,
+        )
+        TimeGraph(
+            samples = hrsServiceData.heartRateHistory,
+            range = 50f..120f,
+            minSpan = 20f,
+            color = HEART_RATE_COLOR,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp),
+        )
 
         hrsServiceData.heartRate?.let {
             Row(
@@ -78,20 +84,4 @@ internal fun HRSScreen(manager: HRSManager) {
             )
         }
     }
-}
-
-@Composable
-private fun MagnifyingGlass(zoomIn: Boolean, onEvent: (HRSEvent) -> Unit) {
-    val icon = when (zoomIn) {
-        true -> R.drawable.ic_zoom_out
-        false -> R.drawable.ic_zoom_in
-    }
-    Icon(
-        painter = painterResource(id = icon),
-        contentDescription = stringResource(id = R.string.hrs_zoom_icon),
-        modifier = Modifier
-            .clip(CircleShape)
-            .clickable { onEvent(SwitchZoomEvent) }
-            .padding(8.dp)
-    )
 }

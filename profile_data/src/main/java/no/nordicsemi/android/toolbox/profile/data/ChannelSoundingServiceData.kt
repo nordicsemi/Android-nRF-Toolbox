@@ -71,7 +71,7 @@ sealed interface RangingSessionAction {
     data object OnStart : RangingSessionAction
     data class OnResult(
         val data: CsRangingData,
-        val previousData: List<Float> = emptyList()
+        val previousData: List<TimedValue> = emptyList()
     ) : RangingSessionAction
     data class OnError(val reason: SessionCloseReasonProvider) : RangingSessionAction
     object OnClosed : RangingSessionAction

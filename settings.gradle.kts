@@ -46,8 +46,6 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         gradlePluginPortal()
-        // This one is required for MPAndroidChart.
-        maven(url = "https://jitpack.io")
     }
     versionCatalogs {
         // Use Nordic Gradle Version Catalog with common external libraries versions.

@@ -59,6 +59,8 @@
 
     <string name="ranging_measurement">Measurement</string>
     <string name="ranging_previous_measurement">Recent Measurements</string>
+    <string name="ranging_legend_distance">Distance (m)</string>
+    <string name="ranging_legend_no_signal">No signal</string>
 
     <string name="cs_missing_permissions">Missing permissions.</string>
     <string name="cs_ranging_not_available">Ranging service not available.</string>
