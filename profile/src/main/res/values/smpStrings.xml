@@ -22,8 +22,8 @@
         <item quantity="one">%d minute left</item>
         <item quantity="other">%d minutes left</item>
     </plurals>
-    <string name="smp_installing">Installing version %1$s. The device will restart.</string>
-    <string name="smp_completed">Version %1$s was installed. The device is restarting.</string>
+    <string name="smp_installing">Installing version %1$s. The device is restarting…</string>
+    <string name="smp_completed">Version %1$s was installed.</string>
     <string name="smp_failed_title">Update failed</string>
     <string name="smp_failed_offline_title">Can\'t reach nRF Cloud</string>
     <string name="smp_failed_offline_message">Check your internet connection and try again.</string>

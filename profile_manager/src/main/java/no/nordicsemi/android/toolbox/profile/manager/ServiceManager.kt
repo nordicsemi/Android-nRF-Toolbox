@@ -45,6 +45,16 @@ abstract class ServiceManager(
 
     /** Returns the profile type enum used by the UI to select the correct screen. */
     abstract val profile: ServiceType
+
+    /**
+     * Whether the device is about to disconnect on purpose and will be back, for example
+     * to restart after a firmware update.
+     *
+     * The service then keeps the device on the list, reconnects to it, and does not report
+     * a disconnection. The managers are initialized again after the device is back.
+     */
+    open val isDisconnectExpected: Boolean
+        get() = false
 }
 
 /**

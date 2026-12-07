@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import no.nordicsemi.android.analytics.AppAnalytics
 import no.nordicsemi.android.analytics.ProfileConnectedEvent
 import no.nordicsemi.android.log.timber.nRFLoggerTree
@@ -34,12 +36,16 @@ import no.nordicsemi.kotlin.ble.client.android.Peripheral
 import no.nordicsemi.kotlin.ble.core.ConnectionState
 import timber.log.Timber
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 @AndroidEntryPoint
 internal class ProfileService : NotificationService() {
     companion object {
         const val DEVICE_ADDRESS = "deviceAddress"
         const val DEVICE_NAME = "deviceName"
+
+        /** How long to wait for a device that restarts on purpose. */
+        private val RESTART_TIMEOUT = 60.seconds
     }
 
     @Inject
@@ -50,6 +56,9 @@ internal class ProfileService : NotificationService() {
     private val binder = LocalBinder()
     private val managedConnections = mutableMapOf<String, Job>()
     private val loggers = mutableMapOf<String, nRFLoggerTree>()
+
+    /** The devices that disconnected on purpose, e.g. to restart, and are being reconnected. */
+    private val restarting = mutableSetOf<String>()
 
     private val _devices = MutableStateFlow<Map<String, ServiceApi.DeviceData>>(emptyMap())
     private val _disconnectionEvent = MutableSharedFlow<ServiceApi.DisconnectionEvent>()
@@ -121,6 +130,11 @@ internal class ProfileService : NotificationService() {
                         is RemoteServices.Unknown -> {
                             _devices.update { currentMap ->
                                 val existingData = currentMap[address] ?: return@update currentMap
+                                // The services are lost when the link is, but the managers
+                                // are needed to tell that the device is just restarting.
+                                if (existingData.services.any { it.isDisconnectExpected }) {
+                                    return@update currentMap
+                                }
                                 currentMap + (address to existingData.copy(
                                     services = emptyList(),
                                     notSupported = null,
@@ -181,6 +195,29 @@ internal class ProfileService : NotificationService() {
                 if (state is ConnectionState.Connecting || state is ConnectionState.Connected) {
                     connectionStarted = true
                 }
+
+                // A device that restarts on purpose, e.g. after a firmware update, stays on
+                // the list with its last state, until it's back.
+                val address = peripheral.address
+                if (address in restarting) {
+                    if (state is ConnectionState.Connected) {
+                        restarting.remove(address)
+                        // The managers are initialized again.
+                        _devices.update {
+                            it + (address to (it[address]?.copy(connectionState = state, services = emptyList())
+                                ?: ServiceApi.DeviceData(peripheral, state)))
+                        }
+                    }
+                    return@onEach
+                }
+                // The link loss may be reported as Connecting, as the library tries to reconnect.
+                val restartExpected = state !is ConnectionState.Connected
+                if (restartExpected && _devices.value[address]?.services?.any { it.isDisconnectExpected } == true) {
+                    Timber.tag(address).i("The device is restarting (state: $state)")
+                    restarting.add(address)
+                    reconnect(peripheral)
+                    return@onEach
+                }
                 when (state) {
                     is ConnectionState.Disconnecting,
                     is ConnectionState.Disconnected -> if (!connectionStarted) return@onEach
@@ -217,6 +254,51 @@ internal class ProfileService : NotificationService() {
     }
 
     /**
+     * Reconnects to a device that has disconnected on purpose and should be back soon.
+     *
+     * If the device does not come back in time, it's reported as disconnected.
+     */
+    private fun CoroutineScope.reconnect(peripheral: Peripheral) {
+        launch {
+            val address = peripheral.address
+            try {
+                withTimeout(RESTART_TIMEOUT) {
+                    // The previous connection may still be closing, so the first attempts may fail.
+                    while (true) {
+                        try {
+                            centralManager.connect(
+                                peripheral,
+                                options = ConnectionOptions.AutoConnect(automaticallyRequestHighestValueLength = true),
+                            )
+                            break
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Timber.tag(address).w("Reconnection failed: ${e.message}, retrying")
+                            delay(1.seconds)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                // Disconnected by the user, or the service was stopped.
+                if (address !in restarting) throw e
+                restarting.remove(address)
+                _disconnectionEvent.emit(
+                    ServiceApi.DisconnectionEvent(address, ConnectionState.Disconnected.Reason.Timeout(RESTART_TIMEOUT))
+                )
+                handleDisconnection(address)
+            } catch (e: Exception) {
+                Timber.tag(address).e(e, "Failed to reconnect to $address")
+                restarting.remove(address)
+                _disconnectionEvent.emit(
+                    ServiceApi.DisconnectionEvent(address, ConnectionState.Disconnected.Reason.Unknown(-1))
+                )
+                handleDisconnection(address)
+            }
+        }
+    }
+
+    /**
      * Disconnects from the peripheral with the given address.
      */
     @SuppressLint("TimberExceptionLogging")
@@ -234,6 +316,7 @@ internal class ProfileService : NotificationService() {
     }
 
     private fun handleDisconnection(address: String) {
+        restarting.remove(address)
         _devices.update { it - address }
         managedConnections[address]?.cancel()
         managedConnections.remove(address)

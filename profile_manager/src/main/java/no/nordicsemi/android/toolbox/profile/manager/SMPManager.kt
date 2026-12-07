@@ -7,6 +7,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import no.nordicsemi.android.log.LogContract.Log
 import no.nordicsemi.android.mcumgr.McuMgrCallback
 import no.nordicsemi.android.mcumgr.ble.McuMgrBleTransport
+import no.nordicsemi.android.mcumgr.ble.exception.McuMgrDisconnectedException
 import no.nordicsemi.android.mcumgr.dfu.FirmwareUpgradeCallback
 import no.nordicsemi.android.mcumgr.dfu.mcuboot.FirmwareUpgradeManager
 import no.nordicsemi.android.mcumgr.dfu.mcuboot.model.ImageSet
@@ -59,6 +60,13 @@ class SMPManager(
     private var upgradeManager: FirmwareUpgradeManager? = null
     private var updateJob: Job? = null
 
+    /** The release being installed, set when the device is about to restart with it. */
+    @Volatile
+    private var installing: FirmwareRelease? = null
+
+    override val isDisconnectExpected: Boolean
+        get() = installing != null
+
     override fun prepare(peripheral: Peripheral<*, *>, service: RemoteService) {
         // The service is detected by its presence only; the transport sets it up itself.
     }
@@ -84,10 +92,25 @@ class SMPManager(
             projectKey = key.projectKey
             Timber.tag(tag).log(Log.Level.APPLICATION, "Firmware version: ${info.currentVersion}")
             repository.setDeviceInfo(info.currentVersion, updatesSupported = true)
+            installing?.let { release ->
+                // The device has just restarted after the update.
+                installing = null
+                repository.setState(
+                    if (info.currentVersion == release.version) {
+                        FirmwareUpdateState.Completed(release)
+                    } else {
+                        FirmwareUpdateState.Failed(
+                            error = FirmwareUpdateError.OTHER,
+                            message = "The device started with version ${info.currentVersion} instead of ${release.version}.",
+                        )
+                    }
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Timber.tag(tag).log(Log.Level.WARNING, "Reading the device info failed: ${e.message}")
+            installing = null
             repository.setDeviceInfo(currentVersion = null, updatesSupported = false)
         }
         onReady(this@SMPManager)
@@ -181,10 +204,13 @@ class SMPManager(
             prevState: FirmwareUpgradeManager.State?,
             newState: FirmwareUpgradeManager.State?,
         ) {
+            Timber.tag(tag).log(Log.Level.APPLICATION, "Update state: $prevState -> $newState")
             if (newState == FirmwareUpgradeManager.State.TEST ||
                 newState == FirmwareUpgradeManager.State.CONFIRM ||
                 newState == FirmwareUpgradeManager.State.RESET
             ) {
+                // The device restarts after the image is confirmed.
+                installing = release
                 repository.setState(FirmwareUpdateState.Installing(release))
             }
         }
@@ -199,11 +225,22 @@ class SMPManager(
         }
 
         override fun onUpgradeCompleted() {
-            repository.setState(FirmwareUpdateState.Completed(release))
+            // When the device restarts, it's completed when the new version is read from it.
+            if (installing == null) {
+                repository.setState(FirmwareUpdateState.Completed(release))
+            }
         }
 
         override fun onUpgradeFailed(state: FirmwareUpgradeManager.State?, error: McuMgrException?) {
             Timber.tag(tag).log(Log.Level.WARNING, "Update failed in $state: ${error?.message}")
+            // The device disconnects when it restarts, which may be reported as an error. That's
+            // not a failure, as long as the image was confirmed. The version is checked
+            // when the device is back.
+            if (installing != null && (error is McuMgrDisconnectedException ||
+                        state == FirmwareUpgradeManager.State.RESET)) {
+                return
+            }
+            installing = null
             repository.setState(FirmwareUpdateState.Failed(FirmwareUpdateError.DEVICE, error?.message, release))
         }
 
