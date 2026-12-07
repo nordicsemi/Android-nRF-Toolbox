@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smp_title">Firmware</string>
+    <string name="smp_current_version">Current version</string>
+    <string name="smp_check_for_updates">Check for updates</string>
+    <string name="smp_checking">Checking…</string>
+    <string name="smp_up_to_date">Your device is up to date.</string>
+    <string name="smp_update_available">Update available</string>
+    <string name="smp_release_notes">Release notes</string>
+    <string name="smp_show_more">Show more</string>
+    <string name="smp_show_less">Show less</string>
+    <string name="smp_update">Update</string>
+    <string name="smp_downloading">Downloading version %1$s…</string>
+    <string name="smp_uploading">Sending version %1$s…</string>
+    <string name="smp_sent_of_total">%1$s of %2$s</string>
+    <string name="smp_speed">%1$s/s</string>
+    <plurals name="smp_seconds_left">
+        <item quantity="one">%d second left</item>
+        <item quantity="other">%d seconds left</item>
+    </plurals>
+    <plurals name="smp_minutes_left">
+        <item quantity="one">%d minute left</item>
+        <item quantity="other">%d minutes left</item>
+    </plurals>
+    <string name="smp_installing">Installing version %1$s. The device will restart.</string>
+    <string name="smp_completed">Version %1$s was installed. The device is restarting.</string>
+    <string name="smp_failed_title">Update failed</string>
+    <string name="smp_failed_offline_title">Can\'t reach nRF Cloud</string>
+    <string name="smp_failed_offline_message">Check your internet connection and try again.</string>
+    <string name="smp_failed_device_title">Device error</string>
+    <string name="smp_failed_unknown">Something went wrong.</string>
+    <string name="smp_retry">Try again</string>
+    <string name="smp_cancel">Cancel</string>
+</resources>

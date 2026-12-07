@@ -19,6 +19,8 @@ dependencies {
     implementation(nordic.log)
     implementation(nordic.blek.client.core.android)
     implementation(nordic.mcumgr.observability)
+    implementation(nordic.mcumgr.blek)
+    implementation(nordic.mcumgr.ota)
 
     // Unit test dependencies
     testImplementation(nordic.blek.client.android.mock)

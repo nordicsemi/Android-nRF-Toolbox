@@ -1,0 +1,249 @@
+package no.nordicsemi.android.toolbox.profile.manager
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import no.nordicsemi.android.log.LogContract.Log
+import no.nordicsemi.android.mcumgr.McuMgrCallback
+import no.nordicsemi.android.mcumgr.ble.McuMgrBleTransport
+import no.nordicsemi.android.mcumgr.dfu.FirmwareUpgradeCallback
+import no.nordicsemi.android.mcumgr.dfu.mcuboot.FirmwareUpgradeManager
+import no.nordicsemi.android.mcumgr.dfu.mcuboot.model.ImageSet
+import no.nordicsemi.android.mcumgr.exception.McuMgrException
+import no.nordicsemi.android.ota.DeviceInfo
+import no.nordicsemi.android.ota.OtaManager
+import no.nordicsemi.android.ota.ReleaseData
+import no.nordicsemi.android.ota.ReleaseInformation
+import no.nordicsemi.android.ota.mcumgr.MemfaultDeviceInfoResponse
+import no.nordicsemi.android.ota.mcumgr.MemfaultManager
+import no.nordicsemi.android.ota.mcumgr.MemfaultProjectKeyResponse
+import no.nordicsemi.android.toolbox.lib.utils.spec.SMP_SERVICE_UUID
+import no.nordicsemi.android.toolbox.profile.data.FirmwareRelease
+import no.nordicsemi.android.toolbox.profile.data.FirmwareUpdateError
+import no.nordicsemi.android.toolbox.profile.data.FirmwareUpdateState
+import no.nordicsemi.android.toolbox.profile.manager.repository.SMPRepository
+import no.nordicsemi.kotlin.ble.client.Peripheral
+import no.nordicsemi.kotlin.ble.client.RemoteService
+import no.nordicsemi.kotlin.ble.client.android.CentralManager
+import timber.log.Timber
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import no.nordicsemi.android.toolbox.lib.utils.Profile as ServiceType
+
+/**
+ * Manages the firmware of a device with the SMP service, using nRF Cloud.
+ *
+ * The current version is read from the device using the Memfault group of the Mcu Manager.
+ * The latest release is requested from nRF Cloud, downloaded, and sent to the device.
+ */
+class SMPManager(
+    private val centralManager: CentralManager,
+    deviceId: String,
+    onReady: (ServiceManager) -> Unit,
+) : SimpleServiceManager(SMP_SERVICE_UUID, deviceId, "SMP", onReady) {
+    override val profile: ServiceType = ServiceType.DFU
+    private val tag = "SMP ($deviceId)"
+
+    val repository = SMPRepository()
+
+    private val otaManager = OtaManager()
+
+    private var scope: CoroutineScope? = null
+    private var transport: McuMgrBleTransport? = null
+    private var deviceInfo: DeviceInfo? = null
+    private var projectKey: String? = null
+    private var release: ReleaseData? = null
+    private var upgradeManager: FirmwareUpgradeManager? = null
+    private var updateJob: Job? = null
+
+    override fun prepare(peripheral: Peripheral<*, *>, service: RemoteService) {
+        // The service is detected by its presence only; the transport sets it up itself.
+    }
+
+    override suspend fun CoroutineScope.initialize(peripheral: Peripheral<*, *>) {
+        scope = this
+        val androidPeripheral = centralManager.getPeripheralById(deviceId)
+        if (androidPeripheral == null) {
+            repository.setDeviceInfo(currentVersion = null, updatesSupported = false)
+            onReady(this@SMPManager)
+            return
+        }
+        // The transport shares the connection with the app. It is not released, as that
+        // would disconnect the device; it is closed together with the scope.
+        val transport = McuMgrBleTransport(centralManager, androidPeripheral, this)
+        this@SMPManager.transport = transport
+
+        try {
+            val memfault = MemfaultManager(transport)
+            val info = memfault.readInfo()
+            val key = memfault.readProjectKey()
+            deviceInfo = info.toDeviceInfo()
+            projectKey = key.projectKey
+            Timber.tag(tag).log(Log.Level.APPLICATION, "Firmware version: ${info.currentVersion}")
+            repository.setDeviceInfo(info.currentVersion, updatesSupported = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(tag).log(Log.Level.WARNING, "Reading the device info failed: ${e.message}")
+            repository.setDeviceInfo(currentVersion = null, updatesSupported = false)
+        }
+        onReady(this@SMPManager)
+    }
+
+    /**
+     * Asks nRF Cloud for the latest release for the device.
+     */
+    suspend fun checkForUpdate() {
+        val info = deviceInfo ?: return
+        val key = projectKey ?: return
+        repository.setState(FirmwareUpdateState.Checking)
+        try {
+            when (val result = otaManager.getLatestRelease(info, key)) {
+                is ReleaseInformation.UpToDate -> {
+                    release = null
+                    repository.setState(FirmwareUpdateState.UpToDate)
+                }
+                is ReleaseInformation.UpdateAvailable -> {
+                    release = result.release
+                    Timber.tag(tag).log(Log.Level.APPLICATION, "Update available: ${result.release.appVersion}")
+                    repository.setState(FirmwareUpdateState.UpdateAvailable(result.release.toRelease()))
+                }
+            }
+        } catch (e: CancellationException) {
+            repository.setState(FirmwareUpdateState.Idle)
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(tag).log(Log.Level.WARNING, "Checking for update failed: ${e.message}")
+            repository.setState(FirmwareUpdateState.Failed(e.toUpdateError(), e.message))
+        }
+    }
+
+    /**
+     * Downloads the latest release and sends it to the device.
+     *
+     * The update continues when the user leaves the screen.
+     */
+    fun update() {
+        val data = release ?: return
+        val transport = transport ?: return
+        val scope = scope ?: return
+        if (updateJob?.isActive == true) return
+        val release = data.toRelease()
+
+        updateJob = scope.launch {
+            try {
+                repository.setState(FirmwareUpdateState.Downloading(release))
+                val binary = otaManager.download(data.location)
+                    ?: throw IllegalStateException("The release has no content")
+                val images = ImageSet().add(binary.bytes)
+
+                // Uploading is much faster with a short connection interval.
+                transport.requestConnectionPriority()
+                val manager = FirmwareUpgradeManager(transport)
+                upgradeManager = manager
+                manager.setCallbackOnUiThread(false)
+                // The device restarts after the image is confirmed. The connection is lost then,
+                // so there's no reconnection and test.
+                manager.setMode(FirmwareUpgradeManager.Mode.CONFIRM_ONLY)
+                manager.setFirmwareUpgradeCallback(UpgradeCallback(release))
+                manager.start(images, FirmwareUpgradeManager.Settings.Builder().build())
+            } catch (e: CancellationException) {
+                repository.setState(FirmwareUpdateState.UpdateAvailable(release))
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(tag).log(Log.Level.WARNING, "Update failed: ${e.message}")
+                repository.setState(FirmwareUpdateState.Failed(e.toUpdateError(), e.message, release))
+            }
+        }
+    }
+
+    /**
+     * Cancels the update in progress.
+     */
+    fun cancel() {
+        updateJob?.cancel()
+        upgradeManager?.cancel()
+    }
+
+    private inner class UpgradeCallback(
+        private val release: FirmwareRelease,
+    ) : FirmwareUpgradeCallback<FirmwareUpgradeManager.State> {
+        private var startTimestamp = 0L
+
+        override fun onUpgradeStarted(controller: no.nordicsemi.android.mcumgr.dfu.FirmwareUpgradeController?) {
+            repository.setState(FirmwareUpdateState.Uploading(release, progress = 0f, bytesSent = 0, totalBytes = 0, throughput = 0))
+        }
+
+        override fun onStateChanged(
+            prevState: FirmwareUpgradeManager.State?,
+            newState: FirmwareUpgradeManager.State?,
+        ) {
+            if (newState == FirmwareUpgradeManager.State.TEST ||
+                newState == FirmwareUpgradeManager.State.CONFIRM ||
+                newState == FirmwareUpgradeManager.State.RESET
+            ) {
+                repository.setState(FirmwareUpdateState.Installing(release))
+            }
+        }
+
+        override fun onUploadProgressChanged(bytesSent: Int, imageSize: Int, timestamp: Long) {
+            if (startTimestamp == 0L) startTimestamp = timestamp
+            val elapsed = timestamp - startTimestamp
+            val throughput = if (elapsed > 0) (bytesSent * 1000L / elapsed).toInt() else 0
+            repository.setState(
+                FirmwareUpdateState.Uploading(release, bytesSent.toFloat() / imageSize, bytesSent, imageSize, throughput)
+            )
+        }
+
+        override fun onUpgradeCompleted() {
+            repository.setState(FirmwareUpdateState.Completed(release))
+        }
+
+        override fun onUpgradeFailed(state: FirmwareUpgradeManager.State?, error: McuMgrException?) {
+            Timber.tag(tag).log(Log.Level.WARNING, "Update failed in $state: ${error?.message}")
+            repository.setState(FirmwareUpdateState.Failed(FirmwareUpdateError.DEVICE, error?.message, release))
+        }
+
+        override fun onUpgradeCanceled(state: FirmwareUpgradeManager.State?) {
+            repository.setState(FirmwareUpdateState.UpdateAvailable(release))
+        }
+    }
+
+    private suspend fun MemfaultManager.readInfo(): MemfaultDeviceInfoResponse =
+        suspendCancellableCoroutine { continuation ->
+            info(object : McuMgrCallback<MemfaultDeviceInfoResponse> {
+                override fun onResponse(response: MemfaultDeviceInfoResponse) = continuation.resume(response)
+                override fun onError(error: McuMgrException) = continuation.resumeWithException(error)
+            })
+        }
+
+    private suspend fun MemfaultManager.readProjectKey(): MemfaultProjectKeyResponse =
+        suspendCancellableCoroutine { continuation ->
+            projectKey(object : McuMgrCallback<MemfaultProjectKeyResponse> {
+                override fun onResponse(response: MemfaultProjectKeyResponse) = continuation.resume(response)
+                override fun onError(error: McuMgrException) = continuation.resumeWithException(error)
+            })
+        }
+
+    /**
+     * Tells the reason of the failure. An [IOException] means that the cloud can't be reached
+     * (or the download was interrupted), and an [McuMgrException] that the device failed.
+     */
+    private fun Throwable.toUpdateError(): FirmwareUpdateError {
+        val causes = generateSequence(this) { it.cause }
+        return when {
+            causes.any { it is McuMgrException } -> FirmwareUpdateError.DEVICE
+            causes.any { it is IOException } -> FirmwareUpdateError.NO_INTERNET
+            else -> FirmwareUpdateError.OTHER
+        }
+    }
+
+    private fun ReleaseData.toRelease() = FirmwareRelease(
+        version = appVersion,
+        releaseNotes = releaseNotes,
+        size = size,
+    )
+}
