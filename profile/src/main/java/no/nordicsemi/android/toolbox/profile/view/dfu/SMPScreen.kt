@@ -3,6 +3,7 @@ package no.nordicsemi.android.toolbox.profile.view.dfu
 import android.text.format.Formatter
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Cached
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -136,7 +139,8 @@ private fun FirmwareCard(
                     text = stringResource(R.string.smp_up_to_date),
                 )
 
-                is FirmwareUpdateState.UpdateAvailable -> UpdateAvailable(state.release, onUpdate)
+                is FirmwareUpdateState.UpdateAvailable ->
+                    UpdateAvailable(currentVersion, state.release, onUpdate)
 
                 is FirmwareUpdateState.Downloading -> Progress(
                     text = stringResource(R.string.smp_downloading, state.release.version),
@@ -172,31 +176,75 @@ private fun Spinner() {
     )
 }
 
-/** The new version and its size with the Update button, followed by the release notes. */
+/** A highlighted panel with the version change, download size and release notes. */
 @Composable
-private fun UpdateAvailable(release: FirmwareRelease, onUpdate: () -> Unit) {
+private fun UpdateAvailable(currentVersion: String?, release: FirmwareRelease, onUpdate: () -> Unit) {
     val context = LocalContext.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(12.dp),
+            )
+            .padding(14.dp),
     ) {
-        KeyValueColumn(
-            key = stringResource(R.string.smp_update_available),
-            value = if (release.size > 0) {
-                stringResource(
-                    R.string.smp_version_with_size,
-                    release.version,
-                    Formatter.formatShortFileSize(context, release.size),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.smp_new),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            Text(
+                text = stringResource(R.string.smp_update_available),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+        ) {
+            currentVersion?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else {
-                release.version
-            },
-            modifier = Modifier.weight(1f),
-        )
-        Button(onClick = onUpdate) { Text(stringResource(R.string.smp_update)) }
-    }
-    if (release.releaseNotes.isNotBlank()) {
-        ReleaseNotes(release.releaseNotes)
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = release.version,
+                style = MaterialTheme.typography.headlineMedium,
+            )
+        }
+
+        if (release.size > 0) {
+            KeyValueColumn(
+                key = stringResource(R.string.smp_download_size),
+                value = Formatter.formatShortFileSize(context, release.size),
+            )
+        }
+        if (release.releaseNotes.isNotBlank()) {
+            ReleaseNotes(release.releaseNotes)
+        }
+
+        Button(onClick = onUpdate, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.smp_update))
+        }
     }
 }
 

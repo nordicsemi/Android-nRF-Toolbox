@@ -6,7 +6,8 @@
     <string name="smp_checking">Checking…</string>
     <string name="smp_up_to_date">Your device is up to date.</string>
     <string name="smp_update_available">Update available</string>
-    <string name="smp_version_with_size">%1$s (%2$s)</string>
+    <string name="smp_new">New</string>
+    <string name="smp_download_size">Download size</string>
     <string name="smp_release_notes">Release notes</string>
     <string name="smp_show_more">Show more</string>
     <string name="smp_show_less">Show less</string>
