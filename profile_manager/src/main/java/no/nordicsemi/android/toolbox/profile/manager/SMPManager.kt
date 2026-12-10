@@ -245,7 +245,8 @@ class SMPManager(
     private inner class UpgradeCallback(
         private val release: FirmwareRelease,
     ) : FirmwareUpgradeCallback<FirmwareUpgradeManager.State> {
-        private var startTimestamp = 0L
+        /** The time when the image started being sent, not the whole update. */
+        private var uploadStartTimestamp = 0L
 
         override fun onUpgradeStarted(controller: no.nordicsemi.android.mcumgr.dfu.FirmwareUpgradeController?) {
             repository.setState(FirmwareUpdateState.Uploading(release, progress = 0f, bytesSent = 0, totalBytes = 0, throughput = 0))
@@ -257,6 +258,7 @@ class SMPManager(
         ) {
             Timber.tag(tag).log(Level.APPLICATION, "Update state: $prevState -> $newState")
             uploading = newState == FirmwareUpgradeManager.State.UPLOAD
+            if (uploading) uploadStartTimestamp = System.currentTimeMillis()
             if (newState == FirmwareUpgradeManager.State.TEST ||
                 newState == FirmwareUpgradeManager.State.CONFIRM ||
                 newState == FirmwareUpgradeManager.State.RESET
@@ -268,11 +270,17 @@ class SMPManager(
         }
 
         override fun onUploadProgressChanged(bytesSent: Int, imageSize: Int, timestamp: Long) {
-            if (startTimestamp == 0L) startTimestamp = timestamp
-            val elapsed = timestamp - startTimestamp
+            val elapsed = (timestamp - uploadStartTimestamp).coerceAtLeast(0)
             val throughput = if (elapsed > 0) (bytesSent * 1000L / elapsed).toInt() else 0
             repository.setState(
-                FirmwareUpdateState.Uploading(release, bytesSent.toFloat() / imageSize, bytesSent, imageSize, throughput)
+                FirmwareUpdateState.Uploading(
+                    release = release,
+                    progress = bytesSent.toFloat() / imageSize,
+                    bytesSent = bytesSent,
+                    totalBytes = imageSize,
+                    throughput = throughput,
+                    elapsedMillis = elapsed,
+                )
             )
         }
 

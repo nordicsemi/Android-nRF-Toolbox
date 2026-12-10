@@ -47,7 +47,8 @@ sealed interface FirmwareUpdateState {
      * @property progress The progress, from 0 to 1.
      * @property bytesSent The number of bytes sent so far.
      * @property totalBytes The size of the image.
-     * @property throughput The current speed, in bytes per second.
+     * @property throughput The average speed since the upload started, in bytes per second.
+     * @property elapsedMillis The time since the upload started, in milliseconds.
      */
     data class Uploading(
         val release: FirmwareRelease,
@@ -55,6 +56,7 @@ sealed interface FirmwareUpdateState {
         val bytesSent: Int,
         val totalBytes: Int,
         val throughput: Int,
+        val elapsedMillis: Long = 0,
     ) : FirmwareUpdateState {
         /** The estimated time left, or `null` when it can't be estimated yet. */
         val remainingSeconds: Int?

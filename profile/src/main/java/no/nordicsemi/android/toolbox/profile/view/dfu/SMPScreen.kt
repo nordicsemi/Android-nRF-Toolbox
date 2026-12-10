@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -59,6 +60,7 @@ import no.nordicsemi.android.toolbox.profile.manager.SMPManager
 import no.nordicsemi.android.toolbox.profile.viewmodel.ConnectionEvent
 import no.nordicsemi.android.toolbox.profile.viewmodel.SMPViewModel
 import no.nordicsemi.android.ui.view.KeyValueColumn
+import java.util.Locale
 
 @Composable
 internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit) {
@@ -337,7 +339,6 @@ private fun Progress(text: String, onCancel: (() -> Unit)? = null) {
 
 @Composable
 private fun Uploading(state: FirmwareUpdateState.Uploading, onCancel: () -> Unit) {
-    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.smp_uploading, state.release.version),
@@ -350,18 +351,38 @@ private fun Uploading(state: FirmwareUpdateState.Uploading, onCancel: () -> Unit
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "${(state.progress * 100).toInt()}%",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
                 text = stringResource(
-                    R.string.smp_speed,
-                    Formatter.formatShortFileSize(context, state.throughput.toLong()),
+                    R.string.smp_upload_progress,
+                    formatSize(state.bytesSent),
+                    formatSize(state.totalBytes),
+                    (state.progress * 100).toInt(),
                 ),
                 style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            // The values have a fixed width, so they don't move when the numbers change.
+            val seconds = (state.elapsedMillis / 1000).toInt()
+            Text(
+                text = if (seconds < 60) {
+                    stringResource(R.string.smp_seconds, seconds)
+                } else {
+                    stringResource(R.string.smp_minutes_seconds, seconds / 60, seconds % 60)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(64.dp),
+            )
+            Text(
+                text = stringResource(R.string.smp_speed, formatSize(state.throughput)),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(80.dp),
             )
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -406,4 +427,10 @@ private fun Failure(state: FirmwareUpdateState.Failed, onRetry: () -> Unit) {
             OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.smp_retry)) }
         }
     }
+}
+
+/** Formats the size with one decimal, so the text has a similar width when the value changes. */
+private fun formatSize(bytes: Int): String = when {
+    bytes < 1_000_000 -> String.format(Locale.getDefault(), "%.1f kB", bytes / 1000f)
+    else -> String.format(Locale.getDefault(), "%.1f MB", bytes / 1_000_000f)
 }

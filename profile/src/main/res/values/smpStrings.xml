@@ -14,7 +14,10 @@
     <string name="smp_update">Update</string>
     <string name="smp_downloading">Downloading version %1$s…</string>
     <string name="smp_uploading">Sending version %1$s…</string>
+    <string name="smp_upload_progress">%1$s / %2$s (%3$d%%)</string>
     <string name="smp_speed">%1$s/s</string>
+    <string name="smp_seconds">%1$d s</string>
+    <string name="smp_minutes_seconds">%1$d min %2$d s</string>
     <string name="smp_installing">Installing version %1$s. The device is restarting…</string>
     <string name="smp_completed">Version %1$s was installed.</string>
     <string name="smp_failed_title">Update failed</string>
