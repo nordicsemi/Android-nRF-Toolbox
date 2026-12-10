@@ -25,5 +25,7 @@ internal class SMPViewModel @AssistedInject constructor(
 
     fun update() = manager.update()
 
+    fun restore() = manager.restore()
+
     fun cancel() = manager.cancel()
 }

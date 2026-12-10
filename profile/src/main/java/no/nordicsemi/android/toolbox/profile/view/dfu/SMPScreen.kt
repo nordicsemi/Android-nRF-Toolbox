@@ -21,15 +21,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Cached
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,9 +81,11 @@ internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.Disc
         false -> DFUAppRedirection(DFUsAvailable.SMP_SERVICE, onRedirection)
         else -> FirmwareCard(
             currentVersion = data.currentVersion,
+            previousVersion = data.previousVersion,
             state = data.state,
             onCheck = viewModel::checkForUpdate,
             onUpdate = viewModel::update,
+            onRestore = viewModel::restore,
             onCancel = viewModel::cancel,
         )
     }
@@ -86,9 +94,11 @@ internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.Disc
 @Composable
 private fun FirmwareCard(
     currentVersion: String?,
+    previousVersion: String?,
     state: FirmwareUpdateState,
     onCheck: () -> Unit,
     onUpdate: () -> Unit,
+    onRestore: () -> Unit,
     onCancel: () -> Unit,
 ) {
     OutlinedCard {
@@ -122,6 +132,7 @@ private fun FirmwareCard(
                     FirmwareUpdateState.Idle,
                     FirmwareUpdateState.UpToDate,
                     is FirmwareUpdateState.Completed,
+                    is FirmwareUpdateState.Restored,
                     is FirmwareUpdateState.Failed -> Button(onClick = onCheck) {
                         Text(stringResource(R.string.smp_check_for_updates))
                     }
@@ -154,6 +165,14 @@ private fun FirmwareCard(
                 is FirmwareUpdateState.Installing ->
                     Progress(stringResource(R.string.smp_installing, state.release.version))
 
+                is FirmwareUpdateState.Restoring ->
+                    Progress(stringResource(R.string.smp_restoring, state.version))
+
+                is FirmwareUpdateState.Restored -> StatusLine(
+                    icon = Icons.Default.CheckCircle,
+                    text = stringResource(R.string.smp_restored, state.version),
+                )
+
                 is FirmwareUpdateState.Completed -> StatusLine(
                     icon = Icons.Default.CheckCircle,
                     text = stringResource(R.string.smp_completed, state.release.version),
@@ -164,7 +183,101 @@ private fun FirmwareCard(
                     onRetry = if (state.release != null) onUpdate else onCheck,
                 )
             }
+
+            // Restoring is not possible while something else is in progress.
+            val idle = when (state) {
+                FirmwareUpdateState.Idle,
+                FirmwareUpdateState.UpToDate,
+                is FirmwareUpdateState.UpdateAvailable,
+                is FirmwareUpdateState.Completed,
+                is FirmwareUpdateState.Restored,
+                is FirmwareUpdateState.Failed -> true
+                else -> false
+            }
+            if (previousVersion != null && idle) {
+                Advanced(previousVersion, onRestore)
+            }
         }
+    }
+}
+
+/** A collapsible section with actions, which are rarely needed. */
+@Composable
+private fun Advanced(previousVersion: String, onRestore: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                // The label toggles too, but without a ripple; the icon button has its own.
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.smp_advanced),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { expanded = !expanded }) {
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (expanded) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KeyValueColumn(
+                    key = stringResource(R.string.smp_previous_version),
+                    value = previousVersion,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(
+                    onClick = { confirm = true },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(stringResource(R.string.smp_restore, previousVersion))
+                }
+            }
+        }
+    }
+
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.smp_restore_title, previousVersion)) },
+            text = { Text(stringResource(R.string.smp_restore_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirm = false
+                        onRestore()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(stringResource(R.string.smp_restore_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) {
+                    Text(stringResource(R.string.smp_cancel))
+                }
+            },
+        )
     }
 }
 

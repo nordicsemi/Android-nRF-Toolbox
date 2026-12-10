@@ -8,12 +8,15 @@ import no.nordicsemi.android.toolbox.lib.utils.Profile
  * @property currentVersion The version of the firmware running on the device.
  * @property updatesSupported Whether the device can be checked for updates. It is `null` until the
  * device has been read, and `false` when the device does not support the OTA (Memfault) group.
+ * @property previousVersion The version of the firmware in the other slot, which the device can be
+ * restored to, or `null` when the device can't be restored.
  * @property state The state of the update.
  */
 data class SMPServiceData(
     override val profile: Profile = Profile.DFU,
     val currentVersion: String? = null,
     val updatesSupported: Boolean? = null,
+    val previousVersion: String? = null,
     val state: FirmwareUpdateState = FirmwareUpdateState.Idle,
 ) : ProfileServiceData()
 
@@ -62,6 +65,12 @@ sealed interface FirmwareUpdateState {
         val remainingSeconds: Int?
             get() = if (throughput > 0) (totalBytes - bytesSent) / throughput else null
     }
+
+    /** The device is restoring the previous firmware and restarting. */
+    data class Restoring(val version: String) : FirmwareUpdateState
+
+    /** The previous firmware was restored. */
+    data class Restored(val version: String) : FirmwareUpdateState
 
     /** The firmware has been sent and the device is installing it and restarting. */
     data class Installing(val release: FirmwareRelease) : FirmwareUpdateState

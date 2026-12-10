@@ -15,6 +15,10 @@ class SMPRepository {
         _data.update { it.copy(currentVersion = currentVersion, updatesSupported = updatesSupported) }
     }
 
+    fun setPreviousVersion(version: String?) {
+        _data.update { it.copy(previousVersion = version) }
+    }
+
     fun setState(state: FirmwareUpdateState) {
         _data.update { it.copy(state = state) }
     }
