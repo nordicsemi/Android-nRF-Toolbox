@@ -38,6 +38,7 @@ import no.nordicsemi.android.toolbox.profile.manager.CSCManager
 import no.nordicsemi.android.toolbox.profile.manager.ChannelSoundingManager
 import no.nordicsemi.android.toolbox.profile.manager.DDFSManager
 import no.nordicsemi.android.toolbox.profile.manager.DFUManager
+import no.nordicsemi.android.toolbox.profile.manager.SMPManager
 import no.nordicsemi.android.toolbox.profile.manager.DISManager
 import no.nordicsemi.android.toolbox.profile.manager.GLSManager
 import no.nordicsemi.android.toolbox.profile.manager.HRSManager
@@ -55,6 +56,7 @@ import no.nordicsemi.android.toolbox.profile.view.cgms.CGMScreen
 import no.nordicsemi.android.toolbox.profile.view.channelSounding.ChannelSoundingScreen
 import no.nordicsemi.android.toolbox.profile.view.cscs.CSCScreen
 import no.nordicsemi.android.toolbox.profile.view.dfu.DFUScreen
+import no.nordicsemi.android.toolbox.profile.view.dfu.SMPScreen
 import no.nordicsemi.android.toolbox.profile.view.dis.DISScreen
 import no.nordicsemi.android.toolbox.profile.view.directionFinder.DFSScreen
 import no.nordicsemi.android.toolbox.profile.view.gls.GLSScreen
@@ -246,8 +248,13 @@ internal fun DeviceConnectedView(
                         maxWriteValueLength = state.deviceData.peripheral.maximumWriteValueLength(WriteType.WITHOUT_RESPONSE),
                     )
                     Profile.MDS -> MDSScreen(manager = serviceManager as MDSManager)
-                    Profile.DFU -> DFUScreen(manager = serviceManager as DFUManager) {
-                        onEvent(ConnectionEvent.DisconnectEvent)
+                    Profile.DFU -> when (serviceManager) {
+                        is SMPManager -> SMPScreen(manager = serviceManager) {
+                            onEvent(ConnectionEvent.DisconnectEvent)
+                        }
+                        else -> DFUScreen(manager = serviceManager as DFUManager) {
+                            onEvent(ConnectionEvent.DisconnectEvent)
+                        }
                     }
                     Profile.DIS -> DISScreen(manager = serviceManager as DISManager)
                 }

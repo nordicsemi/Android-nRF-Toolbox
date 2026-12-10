@@ -16,9 +16,10 @@ enum class Profile {
     BATTERY,
     THROUGHPUT,
     UART,
+    // The firmware update is above the Observability, as it's more important.
+    DFU,
     MDS,
-    DIS,
-    DFU;
+    DIS;
 
     override fun toString(): String = when (this) {
         QUICK_START -> "Quick Start"
