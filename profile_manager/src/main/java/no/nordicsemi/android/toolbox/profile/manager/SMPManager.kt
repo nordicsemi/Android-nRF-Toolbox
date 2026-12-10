@@ -3,6 +3,7 @@ package no.nordicsemi.android.toolbox.profile.manager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -98,6 +99,17 @@ class SMPManager(
             !uploading || level >= Log.Level.WARN
         })
         this@SMPManager.transport = transport
+
+        // The library logs every GATT operation, which slows the upload down. The logger of the
+        // central manager stays the only place deciding what is logged; during the upload this
+        // one just lets through only INFO and above for this device.
+        val centralLogger = peripheral.logger
+        peripheral.logger = Log.Sink { category, level, source, throwable, message ->
+            if (!uploading || level >= Log.Level.INFO) {
+                centralLogger?.log(category, level, source, throwable, message)
+            }
+        }
+        coroutineContext.job.invokeOnCompletion { peripheral.logger = centralLogger }
 
         try {
             val memfault = MemfaultManager(transport)
