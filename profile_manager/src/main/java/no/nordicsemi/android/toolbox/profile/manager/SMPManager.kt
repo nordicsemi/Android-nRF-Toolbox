@@ -1,10 +1,12 @@
 package no.nordicsemi.android.toolbox.profile.manager
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.suspendCancellableCoroutine
-import no.nordicsemi.android.log.LogContract.Log
+import no.nordicsemi.android.log.LogContract.Log.Level
 import no.nordicsemi.android.mcumgr.McuMgrCallback
 import no.nordicsemi.android.mcumgr.ble.McuMgrBleTransport
 import no.nordicsemi.android.mcumgr.ble.exception.McuMgrDisconnectedException
@@ -12,6 +14,8 @@ import no.nordicsemi.android.mcumgr.dfu.FirmwareUpgradeCallback
 import no.nordicsemi.android.mcumgr.dfu.mcuboot.FirmwareUpgradeManager
 import no.nordicsemi.android.mcumgr.dfu.mcuboot.model.ImageSet
 import no.nordicsemi.android.mcumgr.exception.McuMgrException
+import no.nordicsemi.android.mcumgr.managers.DefaultManager
+import no.nordicsemi.android.mcumgr.response.dflt.McuMgrParamsResponse
 import no.nordicsemi.android.ota.DeviceInfo
 import no.nordicsemi.android.ota.OtaManager
 import no.nordicsemi.android.ota.ReleaseData
@@ -27,12 +31,15 @@ import no.nordicsemi.android.toolbox.profile.manager.repository.SMPRepository
 import no.nordicsemi.kotlin.ble.client.Peripheral
 import no.nordicsemi.kotlin.ble.client.RemoteService
 import no.nordicsemi.kotlin.ble.client.android.CentralManager
+import no.nordicsemi.kotlin.log.Log
+import no.nordicsemi.kotlin.log.timber.Timber
 import timber.log.Timber
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import no.nordicsemi.android.toolbox.lib.utils.Profile as ServiceType
+import no.nordicsemi.kotlin.ble.client.android.Peripheral as AndroidPeripheral
 
 /**
  * Manages the firmware of a device with the SMP service, using nRF Cloud.
@@ -64,6 +71,9 @@ class SMPManager(
     @Volatile
     private var installing: FirmwareRelease? = null
 
+    @Volatile
+    private var uploading: Boolean = false
+
     override val isDisconnectExpected: Boolean
         get() = installing != null
 
@@ -73,24 +83,30 @@ class SMPManager(
 
     override suspend fun CoroutineScope.initialize(peripheral: Peripheral<*, *>) {
         scope = this
-        val androidPeripheral = centralManager.getPeripheralById(deviceId)
-        if (androidPeripheral == null) {
-            repository.setDeviceInfo(currentVersion = null, updatesSupported = false)
-            onReady(this@SMPManager)
-            return
-        }
+
         // The transport shares the connection with the app. It is not released, as that
         // would disconnect the device; it is closed together with the scope.
-        val transport = McuMgrBleTransport(centralManager, androidPeripheral, this)
+        val transport = McuMgrBleTransport(
+            centralManager = centralManager,
+            peripheral = peripheral as AndroidPeripheral,
+            // The profile scope runs on the main thread, which is busy with the UI during
+            // an upload. The transport is a child of the same job, so it's still closed with it.
+            scope = this + Dispatchers.Default,
+        )
+        transport.setLogger(Log.Sink.Timber { _, level ->
+            // Don't log SMP packets during upload.
+            !uploading || level >= Log.Level.WARN
+        })
         this@SMPManager.transport = transport
 
         try {
             val memfault = MemfaultManager(transport)
+                .apply { setLogger(Log.Sink.Timber()) }
             val info = memfault.readInfo()
             val key = memfault.readProjectKey()
             deviceInfo = info.toDeviceInfo()
             projectKey = key.projectKey
-            Timber.tag(tag).log(Log.Level.APPLICATION, "Firmware version: ${info.currentVersion}")
+            Timber.tag(tag).log(Level.APPLICATION, "Firmware version: ${info.currentVersion}")
             repository.setDeviceInfo(info.currentVersion, updatesSupported = true)
             installing?.let { release ->
                 // The device has just restarted after the update.
@@ -109,7 +125,7 @@ class SMPManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.tag(tag).log(Log.Level.WARNING, "Reading the device info failed: ${e.message}")
+            Timber.tag(tag).log(Level.WARNING, "Reading the device info failed: ${e.message}")
             installing = null
             repository.setDeviceInfo(currentVersion = null, updatesSupported = false)
         }
@@ -131,7 +147,7 @@ class SMPManager(
                 }
                 is ReleaseInformation.UpdateAvailable -> {
                     release = result.release
-                    Timber.tag(tag).log(Log.Level.APPLICATION, "Update available: ${result.release.appVersion}")
+                    Timber.tag(tag).log(Level.APPLICATION, "Update available: ${result.release.appVersion}")
                     repository.setState(FirmwareUpdateState.UpdateAvailable(result.release.toRelease()))
                 }
             }
@@ -139,7 +155,7 @@ class SMPManager(
             repository.setState(FirmwareUpdateState.Idle)
             throw e
         } catch (e: Exception) {
-            Timber.tag(tag).log(Log.Level.WARNING, "Checking for update failed: ${e.message}")
+            Timber.tag(tag).log(Level.WARNING, "Checking for update failed: ${e.message}")
             repository.setState(FirmwareUpdateState.Failed(e.toUpdateError(), e.message))
         }
     }
@@ -165,19 +181,42 @@ class SMPManager(
 
                 // Uploading is much faster with a short connection interval.
                 transport.requestConnectionPriority()
+
+                // Read McuMgr params to get number of available buffers.
+                // This will allow uploading several packets "in parallel", without waiting
+                // each time for a response.
+                val osManager = DefaultManager(transport)
+                    .apply { setLogger(Log.Sink.Timber()) }
+                val mcumgrParams = try {
+                    osManager.readParams()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Not supported by the device: upload one packet at a time.
+                    null
+                }
+
                 val manager = FirmwareUpgradeManager(transport)
+                    .apply { setLogger(Log.Sink.Timber()) }
                 upgradeManager = manager
                 manager.setCallbackOnUiThread(false)
                 // The device restarts after the image is confirmed. The connection is lost then,
                 // so there's no reconnection and test.
                 manager.setMode(FirmwareUpgradeManager.Mode.CONFIRM_ONLY)
                 manager.setFirmwareUpgradeCallback(UpgradeCallback(release))
-                manager.start(images, FirmwareUpgradeManager.Settings.Builder().build())
+                val windowCapacity = maxOf(1, mcumgrParams?.bufCount?.minus(1) ?: 1)
+                val settings = FirmwareUpgradeManager.Settings.Builder()
+                    // Leave one buffer available for responses.
+                    .setWindowCapacity(windowCapacity)
+                    // Do not erase app settings. This is also false by default in the library.
+                    .setEraseAppSettings(false)
+                    .build()
+                manager.start(images, settings)
             } catch (e: CancellationException) {
                 repository.setState(FirmwareUpdateState.UpdateAvailable(release))
                 throw e
             } catch (e: Exception) {
-                Timber.tag(tag).log(Log.Level.WARNING, "Update failed: ${e.message}")
+                Timber.tag(tag).log(Level.WARNING, "Update failed: ${e.message}")
                 repository.setState(FirmwareUpdateState.Failed(e.toUpdateError(), e.message, release))
             }
         }
@@ -204,7 +243,8 @@ class SMPManager(
             prevState: FirmwareUpgradeManager.State?,
             newState: FirmwareUpgradeManager.State?,
         ) {
-            Timber.tag(tag).log(Log.Level.APPLICATION, "Update state: $prevState -> $newState")
+            Timber.tag(tag).log(Level.APPLICATION, "Update state: $prevState -> $newState")
+            uploading = newState == FirmwareUpgradeManager.State.UPLOAD
             if (newState == FirmwareUpgradeManager.State.TEST ||
                 newState == FirmwareUpgradeManager.State.CONFIRM ||
                 newState == FirmwareUpgradeManager.State.RESET
@@ -225,6 +265,7 @@ class SMPManager(
         }
 
         override fun onUpgradeCompleted() {
+            uploading = false
             // When the device restarts, it's completed when the new version is read from it.
             if (installing == null) {
                 repository.setState(FirmwareUpdateState.Completed(release))
@@ -232,7 +273,8 @@ class SMPManager(
         }
 
         override fun onUpgradeFailed(state: FirmwareUpgradeManager.State?, error: McuMgrException?) {
-            Timber.tag(tag).log(Log.Level.WARNING, "Update failed in $state: ${error?.message}")
+            Timber.tag(tag).log(Level.WARNING, "Update failed in $state: ${error?.message}")
+            uploading = false
             // The device disconnects when it restarts, which may be reported as an error. That's
             // not a failure, as long as the image was confirmed. The version is checked
             // when the device is back.
@@ -245,9 +287,18 @@ class SMPManager(
         }
 
         override fun onUpgradeCanceled(state: FirmwareUpgradeManager.State?) {
+            uploading = false
             repository.setState(FirmwareUpdateState.UpdateAvailable(release))
         }
     }
+
+    private suspend fun DefaultManager.readParams(): McuMgrParamsResponse =
+        suspendCancellableCoroutine { continuation ->
+            params(object : McuMgrCallback<McuMgrParamsResponse> {
+                override fun onResponse(response: McuMgrParamsResponse) = continuation.resume(response)
+                override fun onError(error: McuMgrException) = continuation.resumeWithException(error)
+            })
+        }
 
     private suspend fun MemfaultManager.readInfo(): MemfaultDeviceInfoResponse =
         suspendCancellableCoroutine { continuation ->
