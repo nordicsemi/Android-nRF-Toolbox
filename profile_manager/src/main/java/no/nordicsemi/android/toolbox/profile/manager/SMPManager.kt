@@ -12,8 +12,8 @@ import no.nordicsemi.android.mcumgr.McuMgrCallback
 import no.nordicsemi.android.mcumgr.ble.McuMgrBleTransport
 import no.nordicsemi.android.mcumgr.ble.exception.McuMgrDisconnectedException
 import no.nordicsemi.android.mcumgr.dfu.FirmwareUpgradeCallback
+import no.nordicsemi.android.mcumgr.dfu.ZipPackage
 import no.nordicsemi.android.mcumgr.dfu.mcuboot.FirmwareUpgradeManager
-import no.nordicsemi.android.mcumgr.dfu.mcuboot.model.ImageSet
 import no.nordicsemi.android.mcumgr.exception.McuMgrException
 import no.nordicsemi.android.mcumgr.managers.DefaultManager
 import no.nordicsemi.android.mcumgr.managers.ImageManager
@@ -215,7 +215,8 @@ class SMPManager(
                 repository.setState(FirmwareUpdateState.Downloading(release))
                 val binary = otaManager.download(data.location)
                     ?: throw IllegalStateException("The release has no content")
-                val images = ImageSet().add(binary.bytes)
+                // The release is either a signed image or a ZIP package with a manifest.
+                val images = ZipPackage.toImageSet(binary.bytes)
 
                 // Uploading is much faster with a short connection interval.
                 transport.requestConnectionPriority()
