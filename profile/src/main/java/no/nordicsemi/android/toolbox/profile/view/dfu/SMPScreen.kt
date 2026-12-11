@@ -329,9 +329,13 @@ private fun UpdateAvailable(currentVersion: String?, release: FirmwareRelease, o
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
         ) {
+            // The build metadata (+revision) is dropped to keep the versions short, unless
+            // that is the only difference between them.
+            val trim = currentVersion == null ||
+                currentVersion.substringBefore('+') != release.version.substringBefore('+')
             currentVersion?.let {
                 Text(
-                    text = it,
+                    text = if (trim) it.substringBefore('+') else it,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -342,7 +346,7 @@ private fun UpdateAvailable(currentVersion: String?, release: FirmwareRelease, o
                 )
             }
             Text(
-                text = release.version,
+                text = if (trim) release.version.substringBefore('+') else release.version,
                 style = MaterialTheme.typography.headlineMedium,
             )
         }
@@ -508,7 +512,7 @@ private fun Uploading(state: FirmwareUpdateState.Uploading, onCancel: () -> Unit
 private fun Failure(state: FirmwareUpdateState.Failed, onRetry: () -> Unit) {
     val offline = state.error == FirmwareUpdateError.NO_INTERNET
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = if (offline) Icons.Default.WifiOff else Icons.Default.ErrorOutline,
                 contentDescription = null,
