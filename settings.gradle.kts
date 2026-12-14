@@ -54,7 +54,7 @@ dependencyResolutionManagement {
         }
         // Fixed versions for Nordic libraries.
         create("nordic") {
-            from("no.nordicsemi.gradle:nordic-version-catalog:2026.12.00")
+            from("no.nordicsemi.gradle:nordic-version-catalog:2026.12.01")
         }
     }
 }
