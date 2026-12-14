@@ -17,6 +17,7 @@ import no.nordicsemi.android.mcumgr.dfu.mcuboot.FirmwareUpgradeManager
 import no.nordicsemi.android.mcumgr.exception.McuMgrException
 import no.nordicsemi.android.mcumgr.managers.DefaultManager
 import no.nordicsemi.android.mcumgr.managers.ImageManager
+import no.nordicsemi.android.mcumgr.response.dflt.McuMgrBootloaderInfoResponse
 import no.nordicsemi.android.mcumgr.response.dflt.McuMgrOsResponse
 import no.nordicsemi.android.mcumgr.response.dflt.McuMgrParamsResponse
 import no.nordicsemi.android.mcumgr.response.img.McuMgrImageStateResponse
@@ -81,6 +82,9 @@ class SMPManager(
     /** The version being restored, set when the device is about to restart with it. */
     @Volatile
     private var restoring: String? = null
+
+    /** The version that was running before restoring started. */
+    private var restoringFrom: String? = null
 
     /** The hashes of the images in the other slots, which restoring confirms. */
     private var restoreHashes: List<ByteArray> = emptyList()
@@ -147,11 +151,19 @@ class SMPManager(
             restoring?.let { version ->
                 // The device has just restarted after restoring the previous firmware.
                 restoring = null
+                val from = restoringFrom
+                restoringFrom = null
+                // The image list does not contain the revision (+xxxxxx) of the version.
                 repository.setState(
-                    if (info.currentVersion == version) {
-                        FirmwareUpdateState.Restored(version)
-                    } else {
-                        FirmwareUpdateState.Failed(
+                    when {
+                        info.currentVersion.substringBefore('+') == version.substringBefore('+') ->
+                            FirmwareUpdateState.Restored(version)
+                        // The same firmware has started again. The bootloader did not swap
+                        // the images, which is what downgrade prevention does.
+                        info.currentVersion == from -> FirmwareUpdateState.Failed(
+                            error = FirmwareUpdateError.DOWNGRADE_PREVENTED,
+                        )
+                        else -> FirmwareUpdateState.Failed(
                             error = FirmwareUpdateError.OTHER,
                             message = "The device started with version ${info.currentVersion} instead of $version.",
                         )
@@ -274,6 +286,7 @@ class SMPManager(
         repository.setPreviousVersion(null)
         restoreHashes = emptyList()
         try {
+            if (!canRevert(transport)) return
             val slots = ImageManager(transport)
                 .apply { setLogger(Log.Sink.Timber()) }
                 .readImages()
@@ -291,6 +304,25 @@ class SMPManager(
         } catch (e: Exception) {
             Timber.tag(tag).log(Level.WARNING, "Reading the images failed: ${e.message}")
         }
+    }
+
+    /**
+     * Checks if the bootloader allows reverting to the previous firmware.
+     *
+     * This is not possible with downgrade prevention, or in DirectXIP mode without revert, where
+     * the Confirm command is not supported. Devices that don't answer the query are assumed
+     * to support it.
+     */
+    private suspend fun canRevert(transport: McuMgrBleTransport): Boolean = try {
+        val info = DefaultManager(transport)
+            .apply { setLogger(Log.Sink.Timber()) }
+            .readBootloaderMode()
+        !info.noDowngrade && info.mode != McuMgrBootloaderInfoResponse.MODE_DIRECT_XIP
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.tag(tag).log(Level.WARNING, "Reading the bootloader mode failed: ${e.message}")
+        true
     }
 
     private fun McuMgrImageStateResponse.ImageSlot.isRestorable() =
@@ -315,6 +347,7 @@ class SMPManager(
                 val imageManager = ImageManager(transport).apply { setLogger(Log.Sink.Timber()) }
                 hashes.forEach { imageManager.confirmImage(it) }
                 // The device disconnects when it restarts, which may be reported as an error.
+                restoringFrom = deviceInfo?.currentVersion
                 restoring = version
                 try {
                     DefaultManager(transport)
@@ -345,8 +378,14 @@ class SMPManager(
     private inner class UpgradeCallback(
         private val release: FirmwareRelease,
     ) : FirmwareUpgradeCallback<FirmwareUpgradeManager.State> {
-        /** The time when the image started being sent, not the whole update. */
+        /**
+         * The time when the first part of the image was acknowledged, not the whole update.
+         * Before that the device may be erasing the slot, which can take several seconds.
+         */
         private var uploadStartTimestamp = 0L
+
+        /** The number of bytes sent at [uploadStartTimestamp]. */
+        private var uploadStartBytes = 0
 
         override fun onUpgradeStarted(controller: no.nordicsemi.android.mcumgr.dfu.FirmwareUpgradeController?) {
             repository.setState(FirmwareUpdateState.Uploading(release, progress = 0f, bytesSent = 0, totalBytes = 0, throughput = 0))
@@ -358,7 +397,7 @@ class SMPManager(
         ) {
             Timber.tag(tag).log(Level.APPLICATION, "Update state: $prevState -> $newState")
             uploading = newState == FirmwareUpgradeManager.State.UPLOAD
-            if (uploading) uploadStartTimestamp = System.currentTimeMillis()
+            if (uploading) uploadStartTimestamp = 0L
             if (newState == FirmwareUpgradeManager.State.TEST ||
                 newState == FirmwareUpgradeManager.State.CONFIRM ||
                 newState == FirmwareUpgradeManager.State.RESET
@@ -370,8 +409,19 @@ class SMPManager(
         }
 
         override fun onUploadProgressChanged(bytesSent: Int, imageSize: Int, timestamp: Long) {
+            if (bytesSent <= 0) {
+                // The device is preparing: validating the image and erasing the slot.
+                repository.setState(
+                    FirmwareUpdateState.Uploading(release, progress = 0f, bytesSent = 0, totalBytes = imageSize, throughput = 0)
+                )
+                return
+            }
+            if (uploadStartTimestamp == 0L) {
+                uploadStartTimestamp = timestamp
+                uploadStartBytes = bytesSent
+            }
             val elapsed = (timestamp - uploadStartTimestamp).coerceAtLeast(0)
-            val throughput = if (elapsed > 0) (bytesSent * 1000L / elapsed).toInt() else 0
+            val throughput = if (elapsed > 0) ((bytesSent - uploadStartBytes) * 1000L / elapsed).toInt() else 0
             repository.setState(
                 FirmwareUpdateState.Uploading(
                     release = release,
@@ -434,6 +484,17 @@ class SMPManager(
                 override fun onResponse(response: McuMgrImageStateResponse) = continuation.resume(response)
                 override fun onError(error: McuMgrException) = continuation.resumeWithException(error)
             })
+        }
+
+    private suspend fun DefaultManager.readBootloaderMode(): McuMgrBootloaderInfoResponse =
+        suspendCancellableCoroutine { continuation ->
+            bootloaderInfo(
+                DefaultManager.BOOTLOADER_INFO_MCUBOOT_QUERY_MODE,
+                object : McuMgrCallback<McuMgrBootloaderInfoResponse> {
+                    override fun onResponse(response: McuMgrBootloaderInfoResponse) = continuation.resume(response)
+                    override fun onError(error: McuMgrException) = continuation.resumeWithException(error)
+                },
+            )
         }
 
     private suspend fun DefaultManager.resetDevice(): McuMgrOsResponse =

@@ -180,7 +180,12 @@ private fun FirmwareCard(
 
                 is FirmwareUpdateState.Failed -> Failure(
                     state = state,
-                    onRetry = if (state.release != null) onUpdate else onCheck,
+                    onRetry = when {
+                        // The same attempt would fail again.
+                        state.error == FirmwareUpdateError.DOWNGRADE_PREVENTED -> null
+                        state.release != null -> onUpdate
+                        else -> onCheck
+                    },
                 )
             }
 
@@ -456,6 +461,12 @@ private fun Progress(text: String, onCancel: (() -> Unit)? = null) {
 
 @Composable
 private fun Uploading(state: FirmwareUpdateState.Uploading, onCancel: () -> Unit) {
+    // Until the first part is acknowledged the device is validating the image and erasing
+    // the slot, which may take several seconds.
+    if (state.bytesSent <= 0) {
+        Progress(stringResource(R.string.smp_preparing), onCancel)
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.smp_uploading, state.release.version),
@@ -509,7 +520,7 @@ private fun Uploading(state: FirmwareUpdateState.Uploading, onCancel: () -> Unit
 }
 
 @Composable
-private fun Failure(state: FirmwareUpdateState.Failed, onRetry: () -> Unit) {
+private fun Failure(state: FirmwareUpdateState.Failed, onRetry: (() -> Unit)?) {
     val offline = state.error == FirmwareUpdateError.NO_INTERNET
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -526,6 +537,7 @@ private fun Failure(state: FirmwareUpdateState.Failed, onRetry: () -> Unit) {
                         when (state.error) {
                             FirmwareUpdateError.NO_INTERNET -> R.string.smp_failed_offline_title
                             FirmwareUpdateError.DEVICE -> R.string.smp_failed_device_title
+                            FirmwareUpdateError.DOWNGRADE_PREVENTED -> R.string.smp_failed_restore_title
                             FirmwareUpdateError.OTHER -> R.string.smp_failed_title
                         }
                     ),
@@ -534,14 +546,17 @@ private fun Failure(state: FirmwareUpdateState.Failed, onRetry: () -> Unit) {
                 Text(
                     text = when (state.error) {
                         FirmwareUpdateError.NO_INTERNET -> stringResource(R.string.smp_failed_offline_message)
+                        FirmwareUpdateError.DOWNGRADE_PREVENTED -> stringResource(R.string.smp_failed_downgrade_message)
                         else -> state.message ?: stringResource(R.string.smp_failed_unknown)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.smp_retry)) }
+        if (onRetry != null) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.smp_retry)) }
+            }
         }
     }
 }

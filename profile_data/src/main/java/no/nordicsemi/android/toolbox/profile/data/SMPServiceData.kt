@@ -99,6 +99,9 @@ enum class FirmwareUpdateError {
     /** The device did not respond or rejected the request, or the connection was lost. */
     DEVICE,
 
+    /** The previous firmware was not started, probably because downgrade prevention is enabled. */
+    DOWNGRADE_PREVENTED,
+
     /** Anything else. */
     OTHER,
 }
