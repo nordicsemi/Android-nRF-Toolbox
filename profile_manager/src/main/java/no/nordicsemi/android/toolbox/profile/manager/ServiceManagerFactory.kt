@@ -22,6 +22,7 @@ import no.nordicsemi.android.toolbox.lib.utils.spec.RSCS_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.SMP_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.THROUGHPUT_SERVICE_UUID
 import no.nordicsemi.android.toolbox.lib.utils.spec.UART_SERVICE_UUID
+import no.nordicsemi.kotlin.ble.client.android.CentralManager
 import kotlin.uuid.Uuid
 
 object ServiceManagerFactory {
@@ -54,6 +55,7 @@ object ServiceManagerFactory {
 
     fun createAllManagers(
         context: Context,
+        centralManager: CentralManager,
         deviceId: String,
         onReady: (ServiceManager) -> Unit,
     ): List<ServiceManager> = listOf(
@@ -72,7 +74,7 @@ object ServiceManagerFactory {
         ChannelSoundingManager(context, deviceId, onReady),
         LBSManager(deviceId, onReady),
         DFUManager(DFU_SERVICE_UUID, deviceId, onReady),
-        DFUManager(SMP_SERVICE_UUID, deviceId, onReady),
+        SMPManager(centralManager, deviceId, onReady),
         DFUManager(LEGACY_DFU_SERVICE_UUID, deviceId, onReady),
         DFUManager(EXPERIMENTAL_BUTTONLESS_DFU_SERVICE_UUID, deviceId, onReady),
         MDSManager(context, deviceId, onReady),

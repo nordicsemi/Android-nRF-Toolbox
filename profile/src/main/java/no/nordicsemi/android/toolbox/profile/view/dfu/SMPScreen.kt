@@ -1,0 +1,436 @@
+package no.nordicsemi.android.toolbox.profile.view.dfu
+
+import android.text.format.Formatter
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Cached
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import no.nordicsemi.android.common.ui.view.SectionTitle
+import no.nordicsemi.android.toolbox.profile.R
+import no.nordicsemi.android.toolbox.profile.data.DFUsAvailable
+import no.nordicsemi.android.toolbox.profile.data.FirmwareRelease
+import no.nordicsemi.android.toolbox.profile.data.FirmwareUpdateError
+import no.nordicsemi.android.toolbox.profile.data.FirmwareUpdateState
+import no.nordicsemi.android.toolbox.profile.manager.SMPManager
+import no.nordicsemi.android.toolbox.profile.viewmodel.ConnectionEvent
+import no.nordicsemi.android.toolbox.profile.viewmodel.SMPViewModel
+import no.nordicsemi.android.ui.view.KeyValueColumn
+import java.util.Locale
+
+@Composable
+internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit) {
+    val viewModel = hiltViewModel<SMPViewModel, SMPViewModel.Factory>(
+        key = manager.instanceId,
+        creationCallback = { factory -> factory.create(manager) }
+    )
+    val data by viewModel.state.collectAsStateWithLifecycle()
+
+    when (data.updatesSupported) {
+        // The device could not be read, or it does not support updates from the cloud.
+        false -> DFUAppRedirection(DFUsAvailable.SMP_SERVICE, onRedirection)
+        else -> FirmwareCard(
+            currentVersion = data.currentVersion,
+            state = data.state,
+            onCheck = viewModel::checkForUpdate,
+            onUpdate = viewModel::update,
+            onCancel = viewModel::cancel,
+        )
+    }
+}
+
+@Composable
+private fun FirmwareCard(
+    currentVersion: String?,
+    state: FirmwareUpdateState,
+    onCheck: () -> Unit,
+    onUpdate: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    OutlinedCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                // Before the padding, as it clips the content, and the highlight of the
+                // release notes extends outside of their bounds.
+                .animateContentSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionTitle(
+                icon = Icons.Default.Cached,
+                title = stringResource(R.string.smp_title),
+            )
+
+            // The version and the main action in one line.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KeyValueColumn(
+                    key = stringResource(R.string.smp_current_version),
+                    value = currentVersion ?: "…",
+                    modifier = Modifier.weight(1f),
+                )
+                when (state) {
+                    // Another update may be available after this one, as updates may be
+                    // released in steps, so the button is shown also when up to date.
+                    FirmwareUpdateState.Idle,
+                    FirmwareUpdateState.UpToDate,
+                    is FirmwareUpdateState.Completed,
+                    is FirmwareUpdateState.Failed -> Button(onClick = onCheck) {
+                        Text(stringResource(R.string.smp_check_for_updates))
+                    }
+                    FirmwareUpdateState.Checking -> Button(onClick = {}, enabled = false) {
+                        Spinner()
+                        Text(stringResource(R.string.smp_checking))
+                    }
+                    else -> {}
+                }
+            }
+
+            when (state) {
+                FirmwareUpdateState.Idle, FirmwareUpdateState.Checking -> {}
+
+                FirmwareUpdateState.UpToDate -> StatusLine(
+                    icon = Icons.Default.CheckCircle,
+                    text = stringResource(R.string.smp_up_to_date),
+                )
+
+                is FirmwareUpdateState.UpdateAvailable ->
+                    UpdateAvailable(currentVersion, state.release, onUpdate)
+
+                is FirmwareUpdateState.Downloading -> Progress(
+                    text = stringResource(R.string.smp_downloading, state.release.version),
+                    onCancel = onCancel,
+                )
+
+                is FirmwareUpdateState.Uploading -> Uploading(state, onCancel)
+
+                is FirmwareUpdateState.Installing ->
+                    Progress(stringResource(R.string.smp_installing, state.release.version))
+
+                is FirmwareUpdateState.Completed -> StatusLine(
+                    icon = Icons.Default.CheckCircle,
+                    text = stringResource(R.string.smp_completed, state.release.version),
+                )
+
+                is FirmwareUpdateState.Failed -> Failure(
+                    state = state,
+                    onRetry = if (state.release != null) onUpdate else onCheck,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Spinner() {
+    CircularProgressIndicator(
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .size(16.dp),
+        strokeWidth = 2.dp,
+    )
+}
+
+/** A highlighted panel with the version change, download size and release notes. */
+@Composable
+private fun UpdateAvailable(currentVersion: String?, release: FirmwareRelease, onUpdate: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(12.dp),
+            )
+            .padding(14.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.smp_new),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            Text(
+                text = stringResource(R.string.smp_update_available),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+        ) {
+            currentVersion?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = release.version,
+                style = MaterialTheme.typography.headlineMedium,
+            )
+        }
+
+        if (release.size > 0) {
+            KeyValueColumn(
+                key = stringResource(R.string.smp_download_size),
+                value = Formatter.formatShortFileSize(context, release.size),
+            )
+        }
+        if (release.releaseNotes.isNotBlank()) {
+            ReleaseNotes(release.releaseNotes)
+        }
+
+        Button(onClick = onUpdate, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.smp_update))
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(icon: ImageVector, text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(text = text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private val HIGHLIGHT_MARGIN = 4.dp
+
+/** The release notes, collapsed to a few lines until clicked. */
+@Composable
+private fun ReleaseNotes(notes: String) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var overflows by remember { mutableStateOf(false) }
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val highlight by animateFloatAsState(if (pressed) 0.12f else 0f, label = "highlight")
+    val highlightColor = MaterialTheme.colorScheme.onSurface
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            // A rounded highlight extending 4 dp outside of the text, instead of the default
+            // ripple, which is a rectangle limited to the bounds of the text.
+            .drawBehind {
+                val margin = HIGHLIGHT_MARGIN.toPx()
+                drawRoundRect(
+                    color = highlightColor.copy(alpha = highlight),
+                    topLeft = Offset(-margin, -margin),
+                    size = Size(size.width + 2 * margin, size.height + 2 * margin),
+                    cornerRadius = CornerRadius(8.dp.toPx()),
+                )
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = overflows || expanded,
+            ) { expanded = !expanded },
+    ) {
+        Text(
+            text = stringResource(R.string.smp_release_notes),
+            style = MaterialTheme.typography.labelMedium,
+        )
+        Text(
+            text = notes,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = if (expanded) Int.MAX_VALUE else 4,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+        )
+        if (overflows || expanded) {
+            Text(
+                text = stringResource(if (expanded) R.string.smp_show_less else R.string.smp_show_more),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Progress(text: String, onCancel: (() -> Unit)? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text = text, style = MaterialTheme.typography.bodyMedium)
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth(),
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        )
+        onCancel?.let {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = it) { Text(stringResource(R.string.smp_cancel)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Uploading(state: FirmwareUpdateState.Uploading, onCancel: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.smp_uploading, state.release.version),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        LinearProgressIndicator(
+            progress = { state.progress },
+            modifier = Modifier.fillMaxWidth(),
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.smp_upload_progress,
+                    formatSize(state.bytesSent),
+                    formatSize(state.totalBytes),
+                    (state.progress * 100).toInt(),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            // The values have a fixed width, so they don't move when the numbers change.
+            val seconds = (state.elapsedMillis / 1000).toInt()
+            Text(
+                text = if (seconds < 60) {
+                    stringResource(R.string.smp_seconds, seconds)
+                } else {
+                    stringResource(R.string.smp_minutes_seconds, seconds / 60, seconds % 60)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(64.dp),
+            )
+            Text(
+                text = stringResource(R.string.smp_speed, formatSize(state.throughput)),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(80.dp),
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.smp_cancel)) }
+        }
+    }
+}
+
+@Composable
+private fun Failure(state: FirmwareUpdateState.Failed, onRetry: () -> Unit) {
+    val offline = state.error == FirmwareUpdateError.NO_INTERNET
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(
+                imageVector = if (offline) Icons.Default.WifiOff else Icons.Default.ErrorOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(
+                        when (state.error) {
+                            FirmwareUpdateError.NO_INTERNET -> R.string.smp_failed_offline_title
+                            FirmwareUpdateError.DEVICE -> R.string.smp_failed_device_title
+                            FirmwareUpdateError.OTHER -> R.string.smp_failed_title
+                        }
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = when (state.error) {
+                        FirmwareUpdateError.NO_INTERNET -> stringResource(R.string.smp_failed_offline_message)
+                        else -> state.message ?: stringResource(R.string.smp_failed_unknown)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.smp_retry)) }
+        }
+    }
+}
+
+/** Formats the size with one decimal, so the text has a similar width when the value changes. */
+private fun formatSize(bytes: Int): String = when {
+    bytes < 1_000_000 -> String.format(Locale.getDefault(), "%.1f kB", bytes / 1000f)
+    else -> String.format(Locale.getDefault(), "%.1f MB", bytes / 1_000_000f)
+}

@@ -13,22 +13,20 @@ android {
 }
 
 dependencies {
-    implementation(project(":lib_analytics"))
-    implementation(project(":profile_data"))
     implementation(project(":lib_ui"))
     implementation(project(":lib_utils"))
-    implementation(project(":profile_parsers"))
-    api(project(":lib_service"))
-    implementation(project(":profile_manager"))
+    implementation(project(":lib_analytics"))
     implementation(project(":lib_storage"))
+    api(project(":lib_service"))
+    implementation(project(":profile_data"))
+    implementation(project(":profile_parsers"))
+    implementation(project(":profile_manager"))
 
-    implementation(nordic.core)
     implementation(nordic.ui)
     implementation(nordic.theme)
     implementation(nordic.permissions.ble)
     implementation(nordic.permissions.notification)
     implementation(nordic.logger)
-    implementation(nordic.log.timber)
     implementation(nordic.blek.client.core.android)
     implementation(nordic.mcumgr.observability)
 
@@ -38,6 +36,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.androidx.compose.material.icons.extended)
+
+    // Logging
+    implementation(libs.timber)
 
     // DataStore
     implementation(libs.androidx.dataStore.core)

@@ -40,22 +40,33 @@ internal fun DFUScreen(manager: DFUManager, onRedirection: (ConnectionEvent.Disc
         creationCallback = { factory -> factory.create(manager) }
     )
     val dfuServiceState by dfuViewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-
     dfuServiceState.dfuAppName?.let { dfuApp ->
-        val intent = context.packageManager.getLaunchIntentForPackage(dfuApp.packageName)
-        val description =
-            intent?.let {
-                stringResource(R.string.dfu_description_open, stringResource(dfuApp.appName))
-            } ?: stringResource(R.string.dfu_description_download)
+        DFUAppRedirection(dfuApp, onRedirection)
+    }
+}
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            DFUInstructionsCard(dfuApp)
-            Spacer(modifier = Modifier.height(16.dp))
-            DFUActionButton(dfuApp, intent, description, onRedirection)
-        }
+/**
+ * A card saying that the service is not supported by the app and a button opening (or
+ * downloading) the app that supports it.
+ */
+@Composable
+internal fun DFUAppRedirection(
+    dfuApp: DFUsAvailable,
+    onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit,
+) {
+    val context = LocalContext.current
+    val intent = context.packageManager.getLaunchIntentForPackage(dfuApp.packageName)
+    val description =
+        intent?.let {
+            stringResource(R.string.dfu_description_open, stringResource(dfuApp.appName))
+        } ?: stringResource(R.string.dfu_description_download)
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        DFUInstructionsCard(dfuApp)
+        Spacer(modifier = Modifier.height(16.dp))
+        DFUActionButton(dfuApp, intent, description, onRedirection)
     }
 }
 
