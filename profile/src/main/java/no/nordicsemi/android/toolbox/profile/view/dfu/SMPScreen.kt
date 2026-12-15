@@ -21,15 +21,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Cached
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,9 +81,11 @@ internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.Disc
         false -> DFUAppRedirection(DFUsAvailable.SMP_SERVICE, onRedirection)
         else -> FirmwareCard(
             currentVersion = data.currentVersion,
+            previousVersion = data.previousVersion,
             state = data.state,
             onCheck = viewModel::checkForUpdate,
             onUpdate = viewModel::update,
+            onRestore = viewModel::restore,
             onCancel = viewModel::cancel,
         )
     }
@@ -86,9 +94,11 @@ internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.Disc
 @Composable
 private fun FirmwareCard(
     currentVersion: String?,
+    previousVersion: String?,
     state: FirmwareUpdateState,
     onCheck: () -> Unit,
     onUpdate: () -> Unit,
+    onRestore: () -> Unit,
     onCancel: () -> Unit,
 ) {
     OutlinedCard {
@@ -122,6 +132,7 @@ private fun FirmwareCard(
                     FirmwareUpdateState.Idle,
                     FirmwareUpdateState.UpToDate,
                     is FirmwareUpdateState.Completed,
+                    is FirmwareUpdateState.Restored,
                     is FirmwareUpdateState.Failed -> Button(onClick = onCheck) {
                         Text(stringResource(R.string.smp_check_for_updates))
                     }
@@ -154,6 +165,14 @@ private fun FirmwareCard(
                 is FirmwareUpdateState.Installing ->
                     Progress(stringResource(R.string.smp_installing, state.release.version))
 
+                is FirmwareUpdateState.Restoring ->
+                    Progress(stringResource(R.string.smp_restoring, state.version))
+
+                is FirmwareUpdateState.Restored -> StatusLine(
+                    icon = Icons.Default.CheckCircle,
+                    text = stringResource(R.string.smp_restored, state.version),
+                )
+
                 is FirmwareUpdateState.Completed -> StatusLine(
                     icon = Icons.Default.CheckCircle,
                     text = stringResource(R.string.smp_completed, state.release.version),
@@ -161,10 +180,109 @@ private fun FirmwareCard(
 
                 is FirmwareUpdateState.Failed -> Failure(
                     state = state,
-                    onRetry = if (state.release != null) onUpdate else onCheck,
+                    onRetry = when {
+                        // The same attempt would fail again.
+                        state.error == FirmwareUpdateError.DOWNGRADE_PREVENTED -> null
+                        state.release != null -> onUpdate
+                        else -> onCheck
+                    },
+                )
+            }
+
+            // Restoring is not possible while something else is in progress.
+            val idle = when (state) {
+                FirmwareUpdateState.Idle,
+                FirmwareUpdateState.UpToDate,
+                is FirmwareUpdateState.UpdateAvailable,
+                is FirmwareUpdateState.Completed,
+                is FirmwareUpdateState.Restored,
+                is FirmwareUpdateState.Failed -> true
+                else -> false
+            }
+            if (previousVersion != null && idle) {
+                Advanced(previousVersion, onRestore)
+            }
+        }
+    }
+}
+
+/** A collapsible section with actions, which are rarely needed. */
+@Composable
+private fun Advanced(previousVersion: String, onRestore: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                // The label toggles too, but without a ripple; the icon button has its own.
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.smp_advanced),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { expanded = !expanded }) {
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+        if (expanded) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KeyValueColumn(
+                    key = stringResource(R.string.smp_previous_version),
+                    value = previousVersion,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(
+                    onClick = { confirm = true },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(stringResource(R.string.smp_restore, previousVersion))
+                }
+            }
+        }
+    }
+
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.smp_restore_title, previousVersion)) },
+            text = { Text(stringResource(R.string.smp_restore_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirm = false
+                        onRestore()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(stringResource(R.string.smp_restore_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) {
+                    Text(stringResource(R.string.smp_cancel))
+                }
+            },
+        )
     }
 }
 
@@ -216,9 +334,13 @@ private fun UpdateAvailable(currentVersion: String?, release: FirmwareRelease, o
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
         ) {
+            // The build metadata (+revision) is dropped to keep the versions short, unless
+            // that is the only difference between them.
+            val trim = currentVersion == null ||
+                currentVersion.substringBefore('+') != release.version.substringBefore('+')
             currentVersion?.let {
                 Text(
-                    text = it,
+                    text = if (trim) it.substringBefore('+') else it,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -229,7 +351,7 @@ private fun UpdateAvailable(currentVersion: String?, release: FirmwareRelease, o
                 )
             }
             Text(
-                text = release.version,
+                text = if (trim) release.version.substringBefore('+') else release.version,
                 style = MaterialTheme.typography.headlineMedium,
             )
         }
@@ -339,6 +461,12 @@ private fun Progress(text: String, onCancel: (() -> Unit)? = null) {
 
 @Composable
 private fun Uploading(state: FirmwareUpdateState.Uploading, onCancel: () -> Unit) {
+    // Until the first part is acknowledged the device is validating the image and erasing
+    // the slot, which may take several seconds.
+    if (state.bytesSent <= 0) {
+        Progress(stringResource(R.string.smp_preparing), onCancel)
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.smp_uploading, state.release.version),
@@ -392,10 +520,10 @@ private fun Uploading(state: FirmwareUpdateState.Uploading, onCancel: () -> Unit
 }
 
 @Composable
-private fun Failure(state: FirmwareUpdateState.Failed, onRetry: () -> Unit) {
+private fun Failure(state: FirmwareUpdateState.Failed, onRetry: (() -> Unit)?) {
     val offline = state.error == FirmwareUpdateError.NO_INTERNET
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = if (offline) Icons.Default.WifiOff else Icons.Default.ErrorOutline,
                 contentDescription = null,
@@ -409,6 +537,7 @@ private fun Failure(state: FirmwareUpdateState.Failed, onRetry: () -> Unit) {
                         when (state.error) {
                             FirmwareUpdateError.NO_INTERNET -> R.string.smp_failed_offline_title
                             FirmwareUpdateError.DEVICE -> R.string.smp_failed_device_title
+                            FirmwareUpdateError.DOWNGRADE_PREVENTED -> R.string.smp_failed_restore_title
                             FirmwareUpdateError.OTHER -> R.string.smp_failed_title
                         }
                     ),
@@ -417,14 +546,17 @@ private fun Failure(state: FirmwareUpdateState.Failed, onRetry: () -> Unit) {
                 Text(
                     text = when (state.error) {
                         FirmwareUpdateError.NO_INTERNET -> stringResource(R.string.smp_failed_offline_message)
+                        FirmwareUpdateError.DOWNGRADE_PREVENTED -> stringResource(R.string.smp_failed_downgrade_message)
                         else -> state.message ?: stringResource(R.string.smp_failed_unknown)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.smp_retry)) }
+        if (onRetry != null) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.smp_retry)) }
+            }
         }
     }
 }
