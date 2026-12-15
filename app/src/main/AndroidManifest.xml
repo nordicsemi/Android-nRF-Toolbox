@@ -42,6 +42,7 @@
 
     <queries>
         <package android:name="no.nordicsemi.android.dfu" />
+        <package android:name="no.nordicsemi.android.nrfconnectdevicemanager" />
 
         <intent>
             <action android:name="android.intent.action.VIEW" />

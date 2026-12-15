@@ -1,5 +1,6 @@
 package no.nordicsemi.android.toolbox.profile.view.dfu
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -54,20 +56,29 @@ internal fun DFUAppRedirection(
     dfuApp: DFUsAvailable,
     onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit,
 ) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        DFUInstructionsCard(dfuApp)
+        Spacer(modifier = Modifier.height(16.dp))
+        DFUAppButton(dfuApp, onRedirection = onRedirection)
+    }
+}
+
+/** A button opening the app, or the Play Store if the app is not installed. */
+@Composable
+internal fun DFUAppButton(
+    dfuApp: DFUsAvailable,
+    onClick: () -> Unit = {},
+    onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit,
+) {
     val context = LocalContext.current
     val intent = context.packageManager.getLaunchIntentForPackage(dfuApp.packageName)
     val description =
         intent?.let {
             stringResource(R.string.dfu_description_open, stringResource(dfuApp.appName))
         } ?: stringResource(R.string.dfu_description_download)
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        DFUInstructionsCard(dfuApp)
-        Spacer(modifier = Modifier.height(16.dp))
-        DFUActionButton(dfuApp, intent, description, onRedirection)
-    }
+    DFUActionButton(dfuApp, intent, description, onClick, onRedirection)
 }
 
 @Composable
@@ -110,23 +121,40 @@ private fun DFUInstructionsCard(
     }
 }
 
+/**
+ * Opens the app and disconnects from the device, so the app can connect to it. If the app is
+ * not installed, opens the Play Store and stays connected.
+ */
+internal fun openDfuApp(
+    context: Context,
+    uriHandler: UriHandler,
+    dfuApp: DFUsAvailable,
+    onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit,
+) {
+    val intent = context.packageManager.getLaunchIntentForPackage(dfuApp.packageName)
+    if (intent != null) {
+        context.startActivity(intent)
+        onRedirection(ConnectionEvent.DisconnectEvent)
+    } else {
+        uriHandler.openUri(dfuApp.appLink)
+    }
+}
+
 @Composable
 private fun DFUActionButton(
     dfuApp: DFUsAvailable,
     intent: Intent?,
     title: String,
+    onClick: () -> Unit,
     onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
 
-    Button(
-        onClick = {
-            intent?.let { context.startActivity(it) }
-                ?: uriHandler.openUri(dfuApp.appLink)
-            onRedirection(ConnectionEvent.DisconnectEvent)
-        }
-    ) {
+    Button(onClick = {
+        onClick()
+        openDfuApp(context, uriHandler, dfuApp, onRedirection)
+    }) {
         val icon = intent?.let { dfuApp.appIcon } ?: R.drawable.google_play_2022_icon
         Icon(
             painter = painterResource(icon),
@@ -154,6 +182,7 @@ private fun DFUActionButtonPreview() {
         dfuApp = DFUsAvailable.DFU_SERVICE,
         intent = null,
         title = "Download",
+        onClick = {},
         onRedirection = {},
     )
 }

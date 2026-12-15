@@ -49,7 +49,7 @@ import no.nordicsemi.kotlin.ble.client.android.Peripheral as AndroidPeripheral
 /**
  * Manages the firmware of a device with the SMP service, using nRF Cloud.
  *
- * The current version is read from the device using the Memfault group of the Mcu Manager.
+ * The current version is read from the device using the nRF Cloud OTA group of the Mcu Manager.
  * The latest release is requested from nRF Cloud, downloaded, and sent to the device.
  */
 class SMPManager(
@@ -127,10 +127,10 @@ class SMPManager(
         coroutineContext.job.invokeOnCompletion { peripheral.logger = centralLogger }
 
         try {
-            val memfault = MemfaultManager(transport)
+            val otaGroup = MemfaultManager(transport)
                 .apply { setLogger(Log.Sink.Timber()) }
-            val info = memfault.readInfo()
-            val key = memfault.readProjectKey()
+            val info = otaGroup.readInfo()
+            val key = otaGroup.readProjectKey()
             deviceInfo = info.toDeviceInfo()
             projectKey = key.projectKey
             Timber.tag(tag).log(Level.APPLICATION, "Firmware version: ${info.currentVersion}")
@@ -178,7 +178,7 @@ class SMPManager(
             Timber.tag(tag).log(Level.WARNING, "Reading the device info failed: ${e.message}")
             installing = null
             restoring = null
-            repository.setDeviceInfo(currentVersion = null, updatesSupported = false)
+            repository.setDeviceInfo(currentVersion = readActiveVersion(transport), updatesSupported = false)
         }
         ready()
     }
@@ -305,6 +305,27 @@ class SMPManager(
         } catch (e: Exception) {
             Timber.tag(tag).log(Level.WARNING, "Reading the images failed: ${e.message}")
         }
+    }
+
+    /**
+     * Reads the version of the image running on the device from the image list.
+     *
+     * This is used for devices that don't support the nRF Cloud OTA group.
+     */
+    private suspend fun readActiveVersion(transport: McuMgrBleTransport): String? = try {
+        ImageManager(transport)
+            .apply { setLogger(Log.Sink.Timber()) }
+            .readImages()
+            .images
+            .orEmpty()
+            .firstOrNull { it.image == 0 && it.slot == 0 }
+            ?.version
+            ?.takeIf { it.isNotBlank() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.tag(tag).log(Level.WARNING, "Reading the images failed: ${e.message}")
+        null
     }
 
     /**

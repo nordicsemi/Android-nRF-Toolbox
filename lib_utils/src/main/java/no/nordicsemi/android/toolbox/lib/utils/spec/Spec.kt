@@ -70,7 +70,7 @@ val EXPERIMENTAL_BUTTONLESS_DFU_SERVICE_UUID = Uuid.parse("8E400001-F315-4F60-9F
 val SMP_SERVICE_UUID = Uuid.parse("8D53DC1D-1DB7-4CD3-868B-8A527460AA84")
 
 /**
- * Memfault Monitoring and Diagnostic Service.
+ * Monitoring and Diagnostics Service, used by nRF Cloud Observability.
  *
  * [Documentation](https://nrfconnectdocs.nordicsemi.com/ncs/latest/nrf/libraries/bluetooth/services/mds.html)
  */
