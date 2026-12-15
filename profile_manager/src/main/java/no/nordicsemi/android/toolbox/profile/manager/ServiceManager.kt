@@ -1,5 +1,8 @@
 package no.nordicsemi.android.toolbox.profile.manager
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import no.nordicsemi.android.toolbox.lib.utils.Profile as ServiceType
 import no.nordicsemi.kotlin.ble.client.Peripheral
 import no.nordicsemi.kotlin.ble.client.Profile
@@ -29,7 +32,13 @@ import kotlin.uuid.Uuid
  * @param localServiceUuids The UUIDs of the local GATT services the profile needs.
  * @param deviceId The address of the connected peripheral.
  * @param name A human-readable name for logging.
- * @param onReady Callback invoked after [initialize] completes, used to update the UI.
+ * @param onFound Callback invoked when the service has been found and validated, before
+ * [initialize] is called. The UI of the profile is shown then, so it should handle the state
+ * in which the profile has not been initialized yet, e.g. show a loading indicator until
+ * [isReady] is `true`.
+ * @param onReady Callback invoked when the profile has been initialized, that is when the manager
+ * calls [ready]. For profiles that wait until the end of their life in [initialize] this has to be
+ * called explicitly, as soon as the initial values are read.
  */
 abstract class ServiceManager(
     requiredServiceUuids: List<Uuid>,
@@ -37,8 +46,47 @@ abstract class ServiceManager(
     localServiceUuids: List<Uuid> = emptyList(),
     protected val deviceId: String,
     name: String? = null,
-    protected val onReady: (ServiceManager) -> Unit,
+    private val onFound: (ServiceManager) -> Unit,
+    private val onReady: (ServiceManager) -> Unit,
 ) : Profile(requiredServiceUuids, optionalServiceUuids, localServiceUuids, name) {
+
+    private val _isReady = MutableStateFlow(false)
+
+    /**
+     * Whether the profile has been initialized, that is the initial values have been read and
+     * the notifications enabled.
+     *
+     * It is `false` between the service being found and the manager calling [ready].
+     */
+    val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
+
+    final override fun prepare(
+        peripheral: Peripheral<*, *>,
+        remoteServices: List<RemoteService>,
+        localServices: List<LocalService>,
+    ) {
+        prepareServices(peripheral, remoteServices, localServices)
+        // Validation passed, the profile will be initialized. Show it.
+        _isReady.value = false
+        onFound(this)
+    }
+
+    /**
+     * Validates the services and stores the references to their characteristics.
+     *
+     * Throws if the services do not match the profile, in which case it does not activate.
+     */
+    protected abstract fun prepareServices(
+        peripheral: Peripheral<*, *>,
+        remoteServices: List<RemoteService>,
+        localServices: List<LocalService>,
+    )
+
+    /** Marks the profile as initialized. To be called when [initialize] has done its job. */
+    protected fun ready() {
+        _isReady.value = true
+        onReady(this)
+    }
 
     /** Stable identity for this manager instance, used as the Compose/ViewModel key. */
     val instanceId: String = "${deviceId}_${requiredServiceUuids.joinToString("_")}_${java.util.UUID.randomUUID()}"
@@ -68,10 +116,11 @@ abstract class SimpleServiceManager(
     serviceUuid: Uuid,
     deviceId: String,
     name: String? = null,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : ServiceManager(listOf(serviceUuid), emptyList(), emptyList(), deviceId, name, onReady) {
+) : ServiceManager(listOf(serviceUuid), emptyList(), emptyList(), deviceId, name, onFound, onReady) {
 
-    final override fun prepare(
+    final override fun prepareServices(
         peripheral: Peripheral<*, *>,
         remoteServices: List<RemoteService>,
         localServices: List<LocalService>,

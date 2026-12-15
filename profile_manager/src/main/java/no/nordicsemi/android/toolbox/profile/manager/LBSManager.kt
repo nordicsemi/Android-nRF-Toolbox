@@ -35,8 +35,9 @@ private val BLINKY_LED_CHARACTERISTIC_UUID = Uuid.parse("00001525-1212-EFDE-1523
 
 class LBSManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(LBS_SERVICE_UUID, deviceId, "LBS", onReady) {
+) : SimpleServiceManager(LBS_SERVICE_UUID, deviceId, "LBS", onFound, onReady) {
     override val profile: ServiceType = ServiceType.LBS
     private val tag = "LBS ($deviceId)"
 
@@ -124,8 +125,6 @@ class LBSManager(
             .catch { Timber.tag(tag).e(it) }
             .launchIn(this)
 
-        onReady(this@LBSManager)
-
         if (buttonCharacteristic.isReadable()) {
             try {
                 Timber.tag(tag).v("Reading initial button state...")
@@ -138,6 +137,8 @@ class LBSManager(
                 Timber.tag(tag).e("Error reading initial button state: ${e.message}")
             }
         }
+
+        ready()
     }
 
     suspend fun writeLED(ledState: Boolean) {

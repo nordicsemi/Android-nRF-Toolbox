@@ -2,9 +2,12 @@ package no.nordicsemi.android.toolbox.profile.manager
 
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import no.nordicsemi.android.log.LogContract
 import no.nordicsemi.android.observability.ObservabilityManager
 import no.nordicsemi.android.observability.bluetooth.MonitoringAndDiagnosticsProfile
+import no.nordicsemi.android.observability.data.ChunksEmitter
 import no.nordicsemi.android.toolbox.lib.utils.spec.MDS_SERVICE_UUID
 import no.nordicsemi.kotlin.ble.client.Peripheral
 import no.nordicsemi.kotlin.ble.client.RemoteService
@@ -15,8 +18,9 @@ import no.nordicsemi.android.toolbox.lib.utils.Profile as ServiceType
 class MDSManager(
     context: Context,
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(MDS_SERVICE_UUID, deviceId, "MDS", onReady) {
+) : SimpleServiceManager(MDS_SERVICE_UUID, deviceId, "MDS", onFound, onReady) {
     override val profile: ServiceType = ServiceType.MDS
     private val tag = "MDS ($deviceId)"
 
@@ -44,11 +48,15 @@ class MDSManager(
         impl.prepare(peripheral, service)
         manager.disconnect()
         manager.connect(impl)
-        // Calling onReady will show the MDS view with Connecting... state.
-        onReady(this@MDSManager)
     }
 
     override suspend fun CoroutineScope.initialize(peripheral: Peripheral<*, *>) {
+        // The MDS view shows the state of the service. It is ready when it has been set up,
+        // and the device can stream the data. The initialization runs until the service is closed.
+        launch {
+            manager.state.first { it.state is ChunksEmitter.State.Ready }
+            ready()
+        }
         impl.run(peripheral, this)
     }
 }

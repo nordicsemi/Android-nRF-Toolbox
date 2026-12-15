@@ -37,8 +37,9 @@ private val CHECK_CONFIG_BYTES = byteArrayOf(0x0A)
 
 class DDFSManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(DDF_SERVICE_UUID, deviceId, "DDFS", onReady) {
+) : SimpleServiceManager(DDF_SERVICE_UUID, deviceId, "DDFS", onFound, onReady) {
     override val profile: ServiceType = ServiceType.DDFS
     private val tag = "DDFS ($deviceId)"
 
@@ -121,7 +122,7 @@ class DDFSManager(
             }
         }
 
-        onReady(this@DDFSManager)
+        ready()
     }
 
     suspend fun enableDistanceMode(mode: ControlPointMode) {

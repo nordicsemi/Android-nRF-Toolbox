@@ -80,8 +80,9 @@ private const val HISTORY_MILLIS = 40_000L
 class ChannelSoundingManager(
     private val context: Context,
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(RANGING_SERVICE_UUID, deviceId, "Channel Sounding", onReady) {
+) : SimpleServiceManager(RANGING_SERVICE_UUID, deviceId, "Channel Sounding", onFound, onReady) {
     override val profile: ServiceType = ServiceType.CHANNEL_SOUNDING
     private val tag = "CS ($deviceId)"
 
@@ -135,7 +136,7 @@ class ChannelSoundingManager(
             }
         }
 
-        onReady(this@ChannelSoundingManager)
+        ready()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             launch {

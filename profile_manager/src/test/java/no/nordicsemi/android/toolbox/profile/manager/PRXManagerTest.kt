@@ -183,7 +183,7 @@ class PRXManagerTest {
             .first { it.peripheral.identifier == ADDRESS }
             .peripheral
         val ready = CompletableDeferred<ServiceManager>()
-        val manager = PRXManager(alarm, ADDRESS) { ready.complete(it) }
+        val manager = PRXManager(alarm, ADDRESS, onFound = {}) { ready.complete(it) }
         peripheral.profile(backgroundScope, manager, required = false)
         central.connect(peripheral)
         withTimeout(10.seconds) { ready.await() }
@@ -306,7 +306,7 @@ class PRXManagerTest {
         central.server.setupProximityServices()
         val peripheral = central.scan(timeout = 10.seconds).first { it.peripheral.identifier == ADDRESS }.peripheral
         var ready = false
-        peripheral.profile(backgroundScope, PRXManager(alarm, ADDRESS) { ready = true }, required = false)
+        peripheral.profile(backgroundScope, PRXManager(alarm, ADDRESS, onFound = {}) { ready = true }, required = false)
 
         central.connect(peripheral)
         peripheral.services().filterIsInstance<RemoteServices.Discovered>().first()

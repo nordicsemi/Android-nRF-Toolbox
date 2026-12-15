@@ -46,12 +46,14 @@ enum class QuickStartBoard(val displayName: String) {
  */
 class QuickStartManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
 ) : ServiceManager(
     requiredServiceUuids = listOf(QUICK_START_SERVICE_UUID),
     optionalServiceUuids = listOf(DIS_SERVICE_UUID),
     deviceId = deviceId,
     name = "Quick Start",
+    onFound = onFound,
     onReady = onReady,
 ) {
     override val profile: ServiceType = ServiceType.QUICK_START
@@ -64,7 +66,7 @@ class QuickStartManager(
 
     private var hardwareRevisionCharacteristic: RemoteCharacteristic? = null
 
-    override fun prepare(
+    override fun prepareServices(
         peripheral: Peripheral<*, *>,
         remoteServices: List<RemoteService>,
         localServices: List<LocalService>,
@@ -78,8 +80,11 @@ class QuickStartManager(
     }
 
     override suspend fun CoroutineScope.initialize(peripheral: Peripheral<*, *>) {
-        onReady(this@QuickStartManager)
+        readBoard()
+        ready()
+    }
 
+    private suspend fun readBoard() {
         val characteristic = hardwareRevisionCharacteristic ?: return
         if (!characteristic.isReadable()) return
         try {

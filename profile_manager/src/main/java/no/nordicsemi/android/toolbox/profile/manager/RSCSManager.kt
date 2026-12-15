@@ -25,8 +25,9 @@ private val RSC_FEATURE_CHARACTERISTIC_UUID = Uuid.parse("00002A54-0000-1000-800
 
 class RSCSManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(RSCS_SERVICE_UUID, deviceId, "RSCS", onReady) {
+) : SimpleServiceManager(RSCS_SERVICE_UUID, deviceId, "RSCS", onFound, onReady) {
     override val profile: ServiceType = ServiceType.RSCS
     private val tag = "RSC ($deviceId)"
 
@@ -68,6 +69,6 @@ class RSCSManager(
             }
         }
 
-        onReady(this@RSCSManager)
+        ready()
     }
 }
