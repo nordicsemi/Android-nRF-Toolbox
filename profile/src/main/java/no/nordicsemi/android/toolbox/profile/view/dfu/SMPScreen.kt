@@ -50,8 +50,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -77,26 +85,97 @@ internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.Disc
     val data by viewModel.state.collectAsStateWithLifecycle()
     val ready by manager.isReady.collectAsStateWithLifecycle()
 
-    when (data.updatesSupported) {
-        // The device could not be read, or it does not support updates from the cloud.
-        false -> DFUAppRedirection(DFUsAvailable.SMP_SERVICE, onRedirection)
-        else -> FirmwareCard(
-            ready = ready,
-            currentVersion = data.currentVersion,
-            previousVersion = data.previousVersion,
-            state = data.state,
-            onCheck = viewModel::checkForUpdate,
-            onUpdate = viewModel::update,
-            onRestore = viewModel::restore,
-            onCancel = viewModel::cancel,
+    var notSetUp by rememberSaveable { mutableStateOf(false) }
+
+    FirmwareCard(
+        ready = ready,
+        currentVersion = data.currentVersion,
+        // The device could not be read, or it is not set up with nRF Cloud OTA.
+        versionUnknown = data.updatesSupported == false,
+        previousVersion = data.previousVersion,
+        state = data.state,
+        onCheck = if (data.updatesSupported == false) {
+            { notSetUp = true }
+        } else {
+            viewModel::checkForUpdate
+        },
+        onUpdate = viewModel::update,
+        onRestore = viewModel::restore,
+        onCancel = viewModel::cancel,
+    )
+
+    if (notSetUp) {
+        NotSetUpDialog(
+            onDismiss = { notSetUp = false },
+            onRedirection = onRedirection,
         )
     }
 }
+
+/**
+ * Explains that the device is not set up with nRF Cloud OTA, which the updates are delivered by,
+ * and suggests nRF Connect Device Manager.
+ */
+@Composable
+private fun NotSetUpDialog(
+    onDismiss: () -> Unit,
+    onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    val link = stringResource(R.string.smp_not_set_up_link)
+    val template = stringResource(R.string.smp_not_set_up_text, "\u0000")
+    val color = MaterialTheme.colorScheme.primary
+    val text = buildAnnotatedString {
+        val index = template.indexOf('\u0000')
+        append(template.substring(0, index))
+        withLink(
+            LinkAnnotation.Url(
+                url = NRF_CLOUD_OTA_URL,
+                styles = TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline)),
+            )
+        ) { append(link) }
+        append(template.substring(index + 1))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.smp_not_set_up_title)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(text)
+                DFUAppButton(
+                    dfuApp = DFUsAvailable.SMP_SERVICE,
+                    onClick = onDismiss,
+                    onRedirection = onRedirection,
+                )
+            }
+        },
+        confirmButton = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                TextButton(onClick = {
+                    onDismiss()
+                    uriHandler.openUri(NRF_CLOUD_OTA_DOCS_URL)
+                }) { Text(stringResource(R.string.smp_read_more)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.smp_cancel)) }
+            }
+        },
+    )
+}
+
+private const val NRF_CLOUD_OTA_URL = "https://nrfcloud.nordicsemi.com/update/"
+private const val NRF_CLOUD_OTA_DOCS_URL = "https://docs.nrfcloud.com/docs/platform/ota"
 
 @Composable
 private fun FirmwareCard(
     ready: Boolean,
     currentVersion: String?,
+    versionUnknown: Boolean,
     previousVersion: String?,
     state: FirmwareUpdateState,
     onCheck: () -> Unit,
@@ -126,11 +205,14 @@ private fun FirmwareCard(
             ) {
                 KeyValueColumn(
                     key = stringResource(R.string.smp_current_version),
-                    value = currentVersion ?: "…",
+                    value = currentVersion ?: if (versionUnknown) stringResource(R.string.smp_unknown) else "…",
                     modifier = Modifier.weight(1f),
                 )
-                // The device is being read, which is a few requests.
-                if (ready) when (state) {
+                // The device is being read, which is a few requests. The button is shown disabled,
+                // so the row has the same height as when the version is shown.
+                if (!ready) Button(onClick = {}, enabled = false) {
+                    Text(stringResource(R.string.smp_check_for_updates))
+                } else when (state) {
                     // Another update may be available after this one, as updates may be
                     // released in steps, so the button is shown also when up to date.
                     FirmwareUpdateState.Idle,

@@ -7,7 +7,8 @@ import no.nordicsemi.android.toolbox.lib.utils.Profile
  *
  * @property currentVersion The version of the firmware running on the device.
  * @property updatesSupported Whether the device can be checked for updates. It is `null` until the
- * device has been read, and `false` when the device does not support the OTA (Memfault) group.
+ * device has been read, and `false` when the device does not support the nRF Cloud OTA group
+ * of the Mcu Manager.
  * @property previousVersion The version of the firmware in the other slot, which the device can be
  * restored to, or `null` when the device can't be restored.
  * @property state The state of the update.

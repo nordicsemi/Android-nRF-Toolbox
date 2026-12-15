@@ -13,6 +13,14 @@
     <string name="smp_show_less">Show less</string>
     <string name="smp_update">Update</string>
     <string name="smp_downloading">Downloading version %1$s…</string>
+    <string name="smp_unknown">Unknown</string>
+    <string name="smp_not_set_up_title">nRF Cloud OTA</string>
+    <!-- %1$s is a link to nRF Cloud OTA. -->
+    <string name="smp_not_set_up_text">This device is not set up with nRF Cloud OTA.
+
+%1$s delivers firmware updates over the air, with staged rollouts and monitoring. Set it up to update the firmware from nRF Toolbox, or use the nRF Connect Device Manager app.</string>
+    <string name="smp_not_set_up_link">nRF Cloud OTA</string>
+    <string name="smp_read_more">Read more</string>
     <string name="smp_reading">Reading device information…</string>
     <string name="smp_preparing">Preparing the device…</string>
     <string name="smp_uploading">Sending version %1$s…</string>
