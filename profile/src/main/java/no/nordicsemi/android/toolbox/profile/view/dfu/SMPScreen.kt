@@ -77,7 +77,7 @@ import no.nordicsemi.android.ui.view.KeyValueColumn
 import java.util.Locale
 
 @Composable
-internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit) {
+internal fun SMPScreen(manager: SMPManager, address: String, onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit) {
     val viewModel = hiltViewModel<SMPViewModel, SMPViewModel.Factory>(
         key = manager.instanceId,
         creationCallback = { factory -> factory.create(manager) }
@@ -106,6 +106,7 @@ internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.Disc
 
     if (notSetUp) {
         NotSetUpDialog(
+            address = address,
             onDismiss = { notSetUp = false },
             onRedirection = onRedirection,
         )
@@ -118,6 +119,7 @@ internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.Disc
  */
 @Composable
 private fun NotSetUpDialog(
+    address: String,
     onDismiss: () -> Unit,
     onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit,
 ) {
@@ -148,6 +150,7 @@ private fun NotSetUpDialog(
                 Text(text)
                 DFUAppButton(
                     dfuApp = DFUsAvailable.SMP_SERVICE,
+                    address = address,
                     onClick = onDismiss,
                     onRedirection = onRedirection,
                 )

@@ -69,6 +69,7 @@ internal fun DFUAppRedirection(
 @Composable
 internal fun DFUAppButton(
     dfuApp: DFUsAvailable,
+    address: String? = null,
     onClick: () -> Unit = {},
     onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit,
 ) {
@@ -78,7 +79,7 @@ internal fun DFUAppButton(
         intent?.let {
             stringResource(R.string.dfu_description_open, stringResource(dfuApp.appName))
         } ?: stringResource(R.string.dfu_description_download)
-    DFUActionButton(dfuApp, intent, description, onClick, onRedirection)
+    DFUActionButton(dfuApp, address, intent, description, onClick, onRedirection)
 }
 
 @Composable
@@ -122,19 +123,26 @@ private fun DFUInstructionsCard(
 }
 
 /**
- * Opens the app and disconnects from the device, so the app can connect to it. If the app is
- * not installed, opens the Play Store and stays connected.
+ * Opens the app. If the app is not installed, opens the Play Store and stays connected.
+ *
+ * When the [address] of the device is given, the app opens the device, which can be connected
+ * to by both apps at the same time, so this app stays connected. Otherwise, it disconnects from
+ * the device, so the app can connect to it.
  */
 internal fun openDfuApp(
     context: Context,
     uriHandler: UriHandler,
     dfuApp: DFUsAvailable,
+    address: String?,
     onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit,
 ) {
     val intent = context.packageManager.getLaunchIntentForPackage(dfuApp.packageName)
     if (intent != null) {
+        address?.let { intent.putExtra(EXTRA_DEVICE_ADDRESS, it) }
         context.startActivity(intent)
-        onRedirection(ConnectionEvent.DisconnectEvent)
+        if (address == null) {
+            onRedirection(ConnectionEvent.DisconnectEvent)
+        }
     } else {
         uriHandler.openUri(dfuApp.appLink)
     }
@@ -143,6 +151,7 @@ internal fun openDfuApp(
 @Composable
 private fun DFUActionButton(
     dfuApp: DFUsAvailable,
+    address: String?,
     intent: Intent?,
     title: String,
     onClick: () -> Unit,
@@ -153,7 +162,7 @@ private fun DFUActionButton(
 
     Button(onClick = {
         onClick()
-        openDfuApp(context, uriHandler, dfuApp, onRedirection)
+        openDfuApp(context, uriHandler, dfuApp, address, onRedirection)
     }) {
         val icon = intent?.let { dfuApp.appIcon } ?: R.drawable.google_play_2022_icon
         Icon(
@@ -182,11 +191,14 @@ private fun DFUActionButtonPreview() {
         dfuApp = DFUsAvailable.DFU_SERVICE,
         intent = null,
         title = "Download",
+        address = null,
         onClick = {},
         onRedirection = {},
     )
 }
 
+/** An extra of the Intent starting nRF Connect Device Manager, with the address of the device. */
+private const val EXTRA_DEVICE_ADDRESS = "no.nordicsemi.android.mcumgr.extra.DEVICE_ADDRESS"
 private const val DFU_PACKAGE_NAME = "no.nordicsemi.android.dfu"
 private const val DFU_APP_LINK =
     "https://play.google.com/store/apps/details?id=no.nordicsemi.android.dfu"

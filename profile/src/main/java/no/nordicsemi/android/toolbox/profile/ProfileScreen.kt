@@ -249,7 +249,10 @@ internal fun DeviceConnectedView(
                     )
                     Profile.MDS -> MDSScreen(manager = serviceManager as MDSManager)
                     Profile.DFU -> when (serviceManager) {
-                        is SMPManager -> SMPScreen(manager = serviceManager) {
+                        is SMPManager -> SMPScreen(
+                            manager = serviceManager,
+                            address = state.deviceData.peripheral.address,
+                        ) {
                             onEvent(ConnectionEvent.DisconnectEvent)
                         }
                         else -> DFUScreen(manager = serviceManager as DFUManager) {
