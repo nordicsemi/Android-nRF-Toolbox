@@ -21,8 +21,9 @@ private val CSC_MEASUREMENT_CHARACTERISTIC_UUID = Uuid.parse("00002A5B-0000-1000
 
 class CSCManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(CSC_SERVICE_UUID, deviceId, "CSCS", onReady) {
+) : SimpleServiceManager(CSC_SERVICE_UUID, deviceId, "CSCS", onFound, onReady) {
     override val profile: ServiceType = ServiceType.CSC
     private val tag = "CSC ($deviceId)"
 
@@ -46,6 +47,6 @@ class CSCManager(
             .onCompletion { repository.clear() }
             .launchIn(this)
 
-        onReady(this@CSCManager)
+        ready()
     }
 }

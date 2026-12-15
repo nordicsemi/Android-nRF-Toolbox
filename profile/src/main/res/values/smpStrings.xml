@@ -13,6 +13,7 @@
     <string name="smp_show_less">Show less</string>
     <string name="smp_update">Update</string>
     <string name="smp_downloading">Downloading version %1$s…</string>
+    <string name="smp_reading">Reading device information…</string>
     <string name="smp_preparing">Preparing the device…</string>
     <string name="smp_uploading">Sending version %1$s…</string>
     <string name="smp_upload_progress">%1$s / %2$s (%3$d%%)</string>

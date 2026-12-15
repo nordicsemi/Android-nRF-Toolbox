@@ -16,8 +16,9 @@ import kotlin.uuid.Uuid
 class DFUManager(
     private val serviceUuid: Uuid,
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(serviceUuid, deviceId, "DFU", onReady) {
+) : SimpleServiceManager(serviceUuid, deviceId, "DFU", onFound, onReady) {
     override val profile: ServiceType = ServiceType.DFU
     private val tag = "DFU ($deviceId)"
 
@@ -40,6 +41,6 @@ class DFUManager(
         } catch (_: Exception) {
             repository.clear()
         }
-        onReady(this@DFUManager)
+        ready()
     }
 }

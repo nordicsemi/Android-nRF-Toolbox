@@ -24,8 +24,9 @@ private val THROUGHPUT_CHAR_UUID = Uuid.parse("00001524-0000-1000-8000-00805F9B3
 
 class ThroughputManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(THROUGHPUT_SERVICE_UUID, deviceId, "Throughput", onReady) {
+) : SimpleServiceManager(THROUGHPUT_SERVICE_UUID, deviceId, "Throughput", onFound, onReady) {
     override val profile: ServiceType = ServiceType.THROUGHPUT
     private val tag = "Throughput ($deviceId)"
 
@@ -40,7 +41,7 @@ class ThroughputManager(
 
     override suspend fun CoroutineScope.initialize(peripheral: Peripheral<*, *>) {
         repository.clearData()
-        onReady(this@ThroughputManager)
+        ready()
     }
 
     suspend fun writeRequest(maxWriteValueLength: Int, inputType: ThroughputInputType) {

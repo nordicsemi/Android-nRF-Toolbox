@@ -25,8 +25,9 @@ private val HEART_RATE_MEASUREMENT_CHARACTERISTIC_UUID = Uuid.parse("00002A37-00
 
 class HRSManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(HRS_SERVICE_UUID, deviceId, "HRS", onReady) {
+) : SimpleServiceManager(HRS_SERVICE_UUID, deviceId, "HRS", onFound, onReady) {
     override val profile: ServiceType = ServiceType.HRS
     private val tag = "HRS ($deviceId)"
 
@@ -68,6 +69,6 @@ class HRSManager(
             }
         }
 
-        onReady(this@HRSManager)
+        ready()
     }
 }

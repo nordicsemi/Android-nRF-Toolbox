@@ -75,11 +75,13 @@ internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.Disc
         creationCallback = { factory -> factory.create(manager) }
     )
     val data by viewModel.state.collectAsStateWithLifecycle()
+    val ready by manager.isReady.collectAsStateWithLifecycle()
 
     when (data.updatesSupported) {
         // The device could not be read, or it does not support updates from the cloud.
         false -> DFUAppRedirection(DFUsAvailable.SMP_SERVICE, onRedirection)
         else -> FirmwareCard(
+            ready = ready,
             currentVersion = data.currentVersion,
             previousVersion = data.previousVersion,
             state = data.state,
@@ -93,6 +95,7 @@ internal fun SMPScreen(manager: SMPManager, onRedirection: (ConnectionEvent.Disc
 
 @Composable
 private fun FirmwareCard(
+    ready: Boolean,
     currentVersion: String?,
     previousVersion: String?,
     state: FirmwareUpdateState,
@@ -126,7 +129,8 @@ private fun FirmwareCard(
                     value = currentVersion ?: "…",
                     modifier = Modifier.weight(1f),
                 )
-                when (state) {
+                // The device is being read, which is a few requests.
+                if (ready) when (state) {
                     // Another update may be available after this one, as updates may be
                     // released in steps, so the button is shown also when up to date.
                     FirmwareUpdateState.Idle,
@@ -144,7 +148,9 @@ private fun FirmwareCard(
                 }
             }
 
-            when (state) {
+            if (!ready) {
+                Progress(stringResource(R.string.smp_reading))
+            } else when (state) {
                 FirmwareUpdateState.Idle, FirmwareUpdateState.Checking -> {}
 
                 FirmwareUpdateState.UpToDate -> StatusLine(
@@ -199,7 +205,7 @@ private fun FirmwareCard(
                 is FirmwareUpdateState.Failed -> true
                 else -> false
             }
-            if (previousVersion != null && idle) {
+            if (ready && previousVersion != null && idle) {
                 Advanced(previousVersion, onRestore)
             }
         }

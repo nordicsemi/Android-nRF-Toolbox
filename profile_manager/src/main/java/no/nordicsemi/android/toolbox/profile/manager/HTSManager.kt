@@ -21,8 +21,9 @@ private val HTS_MEASUREMENT_CHARACTERISTIC_UUID = Uuid.parse("00002A1C-0000-1000
 
 class HTSManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(HTS_SERVICE_UUID, deviceId, "HTS", onReady) {
+) : SimpleServiceManager(HTS_SERVICE_UUID, deviceId, "HTS", onFound, onReady) {
     override val profile: ServiceType = ServiceType.HTS
     private val tag = "HTS ($deviceId)"
 
@@ -46,6 +47,6 @@ class HTSManager(
             .catch { Timber.tag(tag).e(it) }
             .launchIn(this)
 
-        onReady(this@HTSManager)
+        ready()
     }
 }

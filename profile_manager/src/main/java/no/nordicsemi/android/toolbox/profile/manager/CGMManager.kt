@@ -43,8 +43,9 @@ private val RACP_UUID = Uuid.parse("00002A52-0000-1000-8000-00805f9b34fb")
 
 class CGMManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(CGMS_SERVICE_UUID, deviceId, "CGMS", onReady) {
+) : SimpleServiceManager(CGMS_SERVICE_UUID, deviceId, "CGMS", onFound, onReady) {
     override val profile: ServiceType = ServiceType.CGM
     private val tag = "CGM ($deviceId)"
 
@@ -168,7 +169,7 @@ class CGMManager(
             }
         }
 
-        onReady(this@CGMManager)
+        ready()
     }
 
     private fun onAccessControlPointDataReceived(

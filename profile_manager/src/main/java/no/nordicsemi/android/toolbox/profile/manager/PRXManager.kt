@@ -48,6 +48,7 @@ import no.nordicsemi.android.toolbox.lib.utils.Profile as ServiceType
 class PRXManager(
     private val alarm: Alarm,
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
 ) : ServiceManager(
     requiredServiceUuids = listOf(LINK_LOSS_SERVICE_UUID),
@@ -55,6 +56,7 @@ class PRXManager(
     localServiceUuids = ProximityLocalServices.UUIDS,
     deviceId = deviceId,
     name = "Proximity",
+    onFound = onFound,
     onReady = onReady,
 ) {
     override val profile: ServiceType = ServiceType.PRX
@@ -68,7 +70,7 @@ class PRXManager(
     private lateinit var localLinkLossCharacteristic: LocalCharacteristic
     private lateinit var localImmediateAlertCharacteristic: LocalCharacteristic
 
-    override fun prepare(
+    override fun prepareServices(
         peripheral: Peripheral<*, *>,
         remoteServices: List<RemoteService>,
         localServices: List<LocalService>,
@@ -113,7 +115,6 @@ class PRXManager(
             .launchIn(this)
 
         repository.updateImmediateAlertSupported(immediateAlertCharacteristic != null)
-        onReady(this@PRXManager)
 
         // The alert of the link loss ends when the device is connected again.
         alarm.stop()
@@ -124,6 +125,7 @@ class PRXManager(
             // The remote device alerts when the link is lost.
             setLinkLossAlarmLevel(repository.data.value.linkLossAlarmLevel)
             readTxPower()
+            ready()
             // The signal strength is read periodically to estimate the distance.
             launch { pollRssi(peripheral) }
             awaitCancellation()

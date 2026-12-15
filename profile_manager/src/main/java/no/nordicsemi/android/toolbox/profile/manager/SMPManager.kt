@@ -55,8 +55,9 @@ import no.nordicsemi.kotlin.ble.client.android.Peripheral as AndroidPeripheral
 class SMPManager(
     private val centralManager: CentralManager,
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(SMP_SERVICE_UUID, deviceId, "SMP", onReady) {
+) : SimpleServiceManager(SMP_SERVICE_UUID, deviceId, "SMP", onFound, onReady) {
     override val profile: ServiceType = ServiceType.DFU
     private val tag = "SMP ($deviceId)"
 
@@ -179,7 +180,7 @@ class SMPManager(
             restoring = null
             repository.setDeviceInfo(currentVersion = null, updatesSupported = false)
         }
-        onReady(this@SMPManager)
+        ready()
     }
 
     /**

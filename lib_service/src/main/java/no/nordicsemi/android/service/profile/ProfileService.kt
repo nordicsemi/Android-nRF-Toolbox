@@ -104,23 +104,30 @@ internal class ProfileService : NotificationService() {
         }
 
         val job = lifecycleScope.launch {
-            // Called when a profile's initialize() completes — add manager to _devices.services.
-            val onReady: (ServiceManager) -> Unit = { manager ->
+            // Called when a profile's service is found and validated, before it is initialized —
+            // add the manager to _devices.services, which shows its UI. The UI shows a loading
+            // state until the manager is ready.
+            val onFound: (ServiceManager) -> Unit = { manager ->
                 _devices.update { currentMap ->
                     val existingData = currentMap[address] ?: return@update currentMap
                     currentMap + (address to existingData.copy(
-                        services = (existingData.services + manager).sortedBy { it.profile.ordinal },
+                        services = (existingData.services.filter { it !== manager } + manager)
+                            .sortedBy { it.profile.ordinal },
                         knownProfiles = (existingData.knownProfiles + manager.profile).distinct()
                             .sortedBy { it.ordinal },
                         notSupported = false,
                     ))
                 }
+            }
+
+            // Called when a profile's initialize() has done its job.
+            val onReady: (ServiceManager) -> Unit = { manager ->
                 analytics.logEvent(ProfileConnectedEvent(manager.profile))
             }
 
             // Register all known profiles before connecting. Each activates when its service
             // is discovered; prepare() validates characteristics, initialize() sets up streams.
-            ServiceManagerFactory.createAllManagers(this@ProfileService, centralManager, address, onReady)
+            ServiceManagerFactory.createAllManagers(this@ProfileService, centralManager, address, onFound, onReady)
                 .forEach { peripheral.profile(this, it, required = false) }
 
             // Track whether any known service was found after discovery.

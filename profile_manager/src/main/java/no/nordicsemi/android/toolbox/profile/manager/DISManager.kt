@@ -24,8 +24,9 @@ private val PNP_ID_CHARACTERISTIC_UUID = Uuid.parse("00002A50-0000-1000-8000-008
 
 class DISManager(
     deviceId: String,
+    onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,
-) : SimpleServiceManager(DIS_SERVICE_UUID, deviceId, "DIS", onReady) {
+) : SimpleServiceManager(DIS_SERVICE_UUID, deviceId, "DIS", onFound, onReady) {
     override val profile: ServiceType = ServiceType.DIS
     private val tag = "DIS ($deviceId)"
 
@@ -55,8 +56,6 @@ class DISManager(
     }
 
     override suspend fun CoroutineScope.initialize(peripheral: Peripheral<*, *>) {
-        onReady(this@DISManager)
-
         readInto(manufacturerNameCharacteristic, "Manufacturer Name", DeviceInformationParser::parseString, repository::updateManufacturerName)
         readInto(modelNumberCharacteristic, "Model Number", DeviceInformationParser::parseString, repository::updateModelNumber)
         readInto(serialNumberCharacteristic, "Serial Number", DeviceInformationParser::parseString, repository::updateSerialNumber)
@@ -66,6 +65,8 @@ class DISManager(
         readInto(systemIdCharacteristic, "System ID", DeviceInformationParser::parseSystemId, repository::updateSystemId)
         readInto(ieeeCertificationDataCharacteristic, "IEEE Certification Data", DeviceInformationParser::parseIeeeCertificationData, repository::updateIeeeCertificationData)
         readInto(pnpIdCharacteristic, "PnP ID", DeviceInformationParser::parsePnpId, repository::updatePnpId)
+
+        ready()
     }
 
     private suspend fun readInto(
