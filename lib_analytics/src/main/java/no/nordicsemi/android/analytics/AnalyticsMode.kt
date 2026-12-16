@@ -48,3 +48,20 @@ enum class UARTMode(val displayName: String) {
     PRESET("PRESET"),
     TEXT("TEXT")
 }
+
+/**
+ * The outcome of a firmware update or restore.
+ */
+enum class OTAResult(val displayName: String) {
+    STARTED("STARTED"),
+    SUCCESS("SUCCESS"),
+    FAILED("FAILED")
+}
+
+/**
+ * The action chosen in the dialog saying that the device is not set up with nRF Cloud OTA.
+ */
+enum class OTANotSetUpAction(val displayName: String) {
+    DEVICE_MANAGER("DEVICE_MANAGER"),
+    READ_MORE("READ_MORE")
+}
