@@ -130,3 +130,86 @@ class UARTChangeConfiguration : UARTAnalyticsEvent(EVENT_NAME, null) {
         const val EVENT_NAME = "UART_CHANGE_CONF"
     }
 }
+
+/**
+ * Represents an event related to firmware updates over the air using nRF Cloud OTA.
+ */
+sealed class OTAAnalyticsEvent(eventName: String, params: Bundle?) :
+    FirebaseEvent(eventName, params)
+
+/**
+ * Represents an event that is logged when the user checks for a firmware update.
+ *
+ * @param supported Whether the device is set up with nRF Cloud OTA. If not, no check is made.
+ */
+class OTACheckEvent(supported: Boolean) : OTAAnalyticsEvent(
+    eventName = EVENT_NAME,
+    params = createParams(supported),
+) {
+
+    private companion object {
+        const val EVENT_NAME = "OTA_CHECK"
+        const val PARAM_KEY = "SUPPORTED"
+
+        fun createParams(supported: Boolean) = Bundle().apply {
+            putString(PARAM_KEY, supported.toString().uppercase())
+        }
+    }
+}
+
+/**
+ * Represents an event that is logged when a firmware update starts, completes or fails.
+ */
+class OTAUpdateEvent(result: OTAResult) : OTAAnalyticsEvent(
+    eventName = EVENT_NAME,
+    params = createParams(result),
+) {
+
+    private companion object {
+        const val EVENT_NAME = "OTA_UPDATE"
+        const val PARAM_KEY = "RESULT"
+
+        fun createParams(result: OTAResult) = Bundle().apply {
+            putString(PARAM_KEY, result.displayName)
+        }
+    }
+}
+
+/**
+ * Represents an event that is logged when restoring the previous firmware starts, completes
+ * or fails.
+ */
+class OTARestoreEvent(result: OTAResult) : OTAAnalyticsEvent(
+    eventName = EVENT_NAME,
+    params = createParams(result),
+) {
+
+    private companion object {
+        const val EVENT_NAME = "OTA_RESTORE"
+        const val PARAM_KEY = "RESULT"
+
+        fun createParams(result: OTAResult) = Bundle().apply {
+            putString(PARAM_KEY, result.displayName)
+        }
+    }
+}
+
+/**
+ * Represents an event that is logged when the user chooses an action in the dialog saying that
+ * the device is not set up with nRF Cloud OTA.
+ */
+class OTANotSetUpActionEvent(action: OTANotSetUpAction) : OTAAnalyticsEvent(
+    eventName = EVENT_NAME,
+    params = createParams(action),
+) {
+
+    private companion object {
+        const val EVENT_NAME = "OTA_NOT_SET_UP_ACTION"
+        const val PARAM_KEY = "ACTION"
+
+        fun createParams(action: OTANotSetUpAction) = Bundle().apply {
+            putString(PARAM_KEY, action.displayName)
+        }
+    }
+}
+
