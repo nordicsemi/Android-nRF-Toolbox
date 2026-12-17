@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import no.nordicsemi.android.analytics.AppAnalytics
 import no.nordicsemi.android.analytics.OTACheckEvent
-import no.nordicsemi.android.analytics.OTANotSetUpAction
-import no.nordicsemi.android.analytics.OTANotSetUpActionEvent
 import no.nordicsemi.android.analytics.OTARestoreEvent
 import no.nordicsemi.android.analytics.OTAResult
 import no.nordicsemi.android.analytics.OTAUpdateEvent
@@ -60,9 +58,6 @@ internal class SMPViewModel @AssistedInject constructor(
 
     /** Called when the user tries to check for updates on a device without nRF Cloud OTA. */
     fun onNotSupported() = analytics.logEvent(OTACheckEvent(supported = false))
-
-    fun onNotSetUpAction(action: OTANotSetUpAction) =
-        analytics.logEvent(OTANotSetUpActionEvent(action))
 
     fun update() {
         restoring = false

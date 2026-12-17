@@ -14,7 +14,8 @@ import no.nordicsemi.kotlin.ble.client.RemoteService
 import kotlin.uuid.Uuid
 
 class DFUManager(
-    private val serviceUuid: Uuid,
+    /** The UUID of the DFU service this manager handles. */
+    val serviceUuid: Uuid,
     deviceId: String,
     onFound: (ServiceManager) -> Unit,
     onReady: (ServiceManager) -> Unit,

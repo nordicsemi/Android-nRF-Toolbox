@@ -22,9 +22,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import no.nordicsemi.android.analytics.AppAnalytics
+import no.nordicsemi.android.analytics.DFUType
 import no.nordicsemi.android.analytics.ProfileConnectedEvent
 import no.nordicsemi.android.log.timber.nRFLoggerTree
 import no.nordicsemi.android.service.NotificationService
+import no.nordicsemi.android.toolbox.lib.utils.spec.LEGACY_DFU_SERVICE_UUID
+import no.nordicsemi.android.toolbox.profile.manager.DFUManager
+import no.nordicsemi.android.toolbox.profile.manager.SMPManager
 import no.nordicsemi.android.toolbox.profile.manager.ServiceManager
 import no.nordicsemi.android.toolbox.profile.manager.ServiceManagerFactory
 import no.nordicsemi.android.toolbox.profile.manager.setupProximityServices
@@ -122,7 +126,24 @@ internal class ProfileService : NotificationService() {
 
             // Called when a profile's initialize() has done its job.
             val onReady: (ServiceManager) -> Unit = { manager ->
-                analytics.logEvent(ProfileConnectedEvent(manager.profile))
+                analytics.logEvent(
+                    when (manager) {
+                        is DFUManager -> ProfileConnectedEvent(
+                            profile = manager.profile,
+                            // The experimental buttonless DFU is a part of the Secure DFU.
+                            dfuType = when (manager.serviceUuid) {
+                                LEGACY_DFU_SERVICE_UUID -> DFUType.LEGACY_DFU
+                                else -> DFUType.SECURE_DFU
+                            },
+                        )
+                        is SMPManager -> ProfileConnectedEvent(
+                            profile = manager.profile,
+                            dfuType = DFUType.SMP,
+                            otaSupported = manager.otaSupported,
+                        )
+                        else -> ProfileConnectedEvent(manager.profile)
+                    }
+                )
             }
 
             // Register all known profiles before connecting. Each activates when its service
