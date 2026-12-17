@@ -124,10 +124,11 @@ internal class UartViewModel @AssistedInject constructor(
 
     private fun runMacro(macro: UARTMacro) {
         viewModelScope.launch {
+            // An empty button sends nothing, so it is not counted.
             macro.command?.let { cmd ->
                 manager.sendText(cmd.parseWithNewLineChar(macro.newLineChar), manager.repository.maxWriteLength)
+                analytics.logEvent(UARTSendAnalyticsEvent(UARTMode.PRESET))
             }
-            analytics.logEvent(UARTSendAnalyticsEvent(UARTMode.PRESET))
         }
     }
 
