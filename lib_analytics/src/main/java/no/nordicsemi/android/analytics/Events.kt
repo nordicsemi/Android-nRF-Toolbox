@@ -68,19 +68,41 @@ class LinkOpenEvent(link: Link) : FirebaseEvent(
 /**
  * Represents an event that is logged when a profile is connected.
  * This event can be created with a [Profile] or a [Link].
+ *
+ * For the [Profile.DFU] profile the event also carries the kind of the firmware update service,
+ * and, for SMP, whether the device is set up with nRF Cloud OTA. The profile name stays the same
+ * for all kinds, so the existing reports are not affected.
+ *
+ * @param profile The profile that was connected.
+ * @param dfuType The kind of the firmware update service. Only used for [Profile.DFU].
+ * @param otaSupported Whether the device is set up with nRF Cloud OTA. Only used for
+ * [DFUType.SMP].
  */
-class ProfileConnectedEvent(profile: Profile) : FirebaseEvent(
+class ProfileConnectedEvent(
+    profile: Profile,
+    dfuType: DFUType? = null,
+    otaSupported: Boolean? = null,
+) : FirebaseEvent(
     eventName = EVENT_NAME,
-    params = createParams(profile),
+    params = createParams(profile, dfuType, otaSupported),
 ) {
 
     private companion object {
         const val EVENT_NAME = "PROFILE_CONNECTED"
         const val PARAM_KEY = "PROFILE_NAME"
+        const val PARAM_DFU_TYPE = "DFU_TYPE"
+        const val PARAM_OTA_SUPPORTED = "OTA_SUPPORTED"
 
-        fun createParams(profile: Profile) = Bundle().apply {
-            putString(PARAM_KEY, profile.toString())
-        }
+        fun createParams(profile: Profile, dfuType: DFUType?, otaSupported: Boolean?) =
+            Bundle().apply {
+                putString(PARAM_KEY, profile.toString())
+                if (profile == Profile.DFU && dfuType != null) {
+                    putString(PARAM_DFU_TYPE, dfuType.displayName)
+                    if (dfuType == DFUType.SMP && otaSupported != null) {
+                        putString(PARAM_OTA_SUPPORTED, otaSupported.toString().uppercase())
+                    }
+                }
+            }
     }
 }
 
@@ -190,25 +212,6 @@ class OTARestoreEvent(result: OTAResult) : OTAAnalyticsEvent(
 
         fun createParams(result: OTAResult) = Bundle().apply {
             putString(PARAM_KEY, result.displayName)
-        }
-    }
-}
-
-/**
- * Represents an event that is logged when the user chooses an action in the dialog saying that
- * the device is not set up with nRF Cloud OTA.
- */
-class OTANotSetUpActionEvent(action: OTANotSetUpAction) : OTAAnalyticsEvent(
-    eventName = EVENT_NAME,
-    params = createParams(action),
-) {
-
-    private companion object {
-        const val EVENT_NAME = "OTA_NOT_SET_UP_ACTION"
-        const val PARAM_KEY = "ACTION"
-
-        fun createParams(action: OTANotSetUpAction) = Bundle().apply {
-            putString(PARAM_KEY, action.displayName)
         }
     }
 }

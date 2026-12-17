@@ -63,7 +63,6 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import no.nordicsemi.android.analytics.OTANotSetUpAction
 import no.nordicsemi.android.common.ui.view.SectionTitle
 import no.nordicsemi.android.toolbox.profile.R
 import no.nordicsemi.android.toolbox.profile.data.DFUsAvailable
@@ -111,7 +110,6 @@ internal fun SMPScreen(manager: SMPManager, address: String, onRedirection: (Con
         NotSetUpDialog(
             address = address,
             onDismiss = { notSetUp = false },
-            onAction = viewModel::onNotSetUpAction,
             onRedirection = onRedirection,
         )
     }
@@ -125,7 +123,6 @@ internal fun SMPScreen(manager: SMPManager, address: String, onRedirection: (Con
 private fun NotSetUpDialog(
     address: String,
     onDismiss: () -> Unit,
-    onAction: (OTANotSetUpAction) -> Unit,
     onRedirection: (ConnectionEvent.DisconnectEvent) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -156,10 +153,7 @@ private fun NotSetUpDialog(
                 DFUAppButton(
                     dfuApp = DFUsAvailable.SMP_SERVICE,
                     address = address,
-                    onClick = {
-                        onAction(OTANotSetUpAction.DEVICE_MANAGER)
-                        onDismiss()
-                    },
+                    onClick = onDismiss,
                     onRedirection = onRedirection,
                 )
             }
@@ -170,7 +164,6 @@ private fun NotSetUpDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 TextButton(onClick = {
-                    onAction(OTANotSetUpAction.READ_MORE)
                     onDismiss()
                     uriHandler.openUri(NRF_CLOUD_OTA_DOCS_URL)
                 }) { Text(stringResource(R.string.smp_read_more)) }

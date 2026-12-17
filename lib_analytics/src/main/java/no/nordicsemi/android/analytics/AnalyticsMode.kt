@@ -50,18 +50,22 @@ enum class UARTMode(val displayName: String) {
 }
 
 /**
+ * The kind of firmware update service found on a device, logged with the connected DFU profile.
+ *
+ * The buttonless variants are part of the DFU they come with: the experimental buttonless DFU
+ * service is reported as [SECURE_DFU].
+ */
+enum class DFUType(val displayName: String) {
+    SECURE_DFU("SECURE_DFU"),
+    LEGACY_DFU("LEGACY_DFU"),
+    SMP("SMP")
+}
+
+/**
  * The outcome of a firmware update or restore.
  */
 enum class OTAResult(val displayName: String) {
     STARTED("STARTED"),
     SUCCESS("SUCCESS"),
     FAILED("FAILED")
-}
-
-/**
- * The action chosen in the dialog saying that the device is not set up with nRF Cloud OTA.
- */
-enum class OTANotSetUpAction(val displayName: String) {
-    DEVICE_MANAGER("DEVICE_MANAGER"),
-    READ_MORE("READ_MORE")
 }

@@ -63,6 +63,13 @@ class SMPManager(
 
     val repository = SMPRepository()
 
+    /**
+     * Whether the device is set up with nRF Cloud OTA, or `null` until the device info has
+     * been read.
+     */
+    val otaSupported: Boolean?
+        get() = repository.data.value.updatesSupported
+
     private val otaManager = OtaManager()
 
     private var scope: CoroutineScope? = null
