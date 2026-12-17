@@ -127,11 +127,13 @@ fun ProfileScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(paddingValues)
+                            // The keyboard resizes the scrollable area, not the app bar, so
+                            // the focused field scrolls into view above it.
+                            .imePadding()
                             .verticalScroll(rememberScrollState())
                             .padding(all = 16.dp)
                             // Additional bottom padding.
-                            .padding(bottom = 16.dp)
-                            .imePadding(),
+                            .padding(bottom = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // The main content switches based on the UI state.
@@ -216,7 +218,6 @@ internal fun DeviceConnectedView(
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.imePadding(),
     ) {
         // Iterate through all discovered service manager instances.
         state.deviceData.services.forEach { serviceManager ->
