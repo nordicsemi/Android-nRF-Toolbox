@@ -113,7 +113,7 @@ jobs:
       # The runner image does not have Fastlane. It is installed from the Gemfile.lock.
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '4.0'
+          ruby-version: '4.1'
           bundler-cache: true
       - shell: bash
         env:
